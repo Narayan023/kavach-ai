@@ -18,7 +18,7 @@ import { UpiScanner } from "./UpiScanner";
 import { ApkScanner } from "./ApkScanner";
 import { CallScanner } from "./CallScanner";
 import { GuardianScanner } from "./GuardianScanner";
-import type { ScanResult, ScanTab } from "@/types/scan";
+import type { ScanResult, ScanTab, ScannerPrefill } from "@/types/scan";
 
 interface ScanToolProps {
   onResult: (result: ScanResult) => void;
@@ -26,6 +26,7 @@ interface ScanToolProps {
   onTabChange?: (tab: ScanTab) => void;
   onBugDispatched?: () => void;
   dispatchedBugCount?: number;
+  prefill?: ScannerPrefill | null;
 }
 
 const tabs: { id: ScanTab; label: string; icon: typeof Link2 }[] = [
@@ -44,6 +45,7 @@ export function ScanTool({
   onTabChange,
   onBugDispatched,
   dispatchedBugCount = 0,
+  prefill,
 }: ScanToolProps) {
   const [currentTab, setCurrentTab] = useState<ScanTab>(activeTab);
 
@@ -94,7 +96,7 @@ export function ScanTool({
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.16 }}
             >
-              <UrlScanner onResult={onResult} />
+              <UrlScanner onResult={onResult} prefill={prefill} />
             </motion.div>
           )}
 
@@ -118,7 +120,7 @@ export function ScanTool({
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.16 }}
             >
-              <SmsScanner onResult={onResult} />
+              <SmsScanner onResult={onResult} prefill={prefill} />
             </motion.div>
           )}
 
@@ -130,7 +132,7 @@ export function ScanTool({
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.16 }}
             >
-              <UpiScanner onResult={onResult} />
+              <UpiScanner onResult={onResult} prefill={prefill} />
             </motion.div>
           )}
 
@@ -142,7 +144,7 @@ export function ScanTool({
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.16 }}
             >
-              <ApkScanner onResult={onResult} />
+              <ApkScanner onResult={onResult} prefill={prefill} />
             </motion.div>
           )}
 
@@ -154,7 +156,7 @@ export function ScanTool({
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.16 }}
             >
-              <CallScanner onResult={onResult} />
+              <CallScanner onResult={onResult} prefill={prefill} />
             </motion.div>
           )}
 

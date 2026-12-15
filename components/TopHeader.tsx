@@ -72,7 +72,7 @@ export function TopHeader({ activeView, onOpenMobileMenu }: TopHeaderProps) {
         </button>
       </div>
 
-      {/* Right: Trigger Alert + Theme Switch + Compact User Profile Badge */}
+      {/* Right: Trigger Alert + Theme Switch + Logged-in User Profile & Sign Out */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
         <button
           type="button"
@@ -99,7 +99,6 @@ export function TopHeader({ activeView, onOpenMobileMenu }: TopHeaderProps) {
           )}
         </button>
 
-        {/* Compact User Profile Badge */}
         {isAuthenticated && user ? (
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#F8FAFC] dark:bg-white/[0.04] border border-[#E2E8F0] dark:border-white/[0.08]">
@@ -111,17 +110,18 @@ export function TopHeader({ activeView, onOpenMobileMenu }: TopHeaderProps) {
                   {user.name}
                 </p>
                 <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8] leading-none mt-0.5">
-                  {user.role}
+                  {user.email}
                 </p>
               </div>
             </div>
             <button
               type="button"
               onClick={logout}
-              className="p-2 rounded-lg border border-[#E2E8F0] dark:border-white/[0.08] text-[#64748B] dark:text-[#94A3B8] hover:text-[#BE123C] dark:hover:text-rose-400 hover:bg-[#FFF1F2] dark:hover:bg-rose-500/10 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#FECDD3] dark:border-rose-500/30 bg-[#FFF1F2] dark:bg-rose-500/12 text-[#BE123C] dark:text-rose-300 hover:bg-rose-100/80 dark:hover:bg-rose-500/20 text-xs font-bold transition-colors"
               title="Sign Out"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Sign Out</span>
             </button>
           </div>
         ) : (

@@ -1,15 +1,16 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { motion } from "framer-motion";
 import { Mic, MicOff, ArrowRight, ShieldAlert } from "lucide-react";
 import toast from "react-hot-toast";
 import { scanCall, getAxiosErrorMessage } from "@/lib/apiClient";
-import type { ScanResult, ScanStatus } from "@/types/scan";
+import type { ScanResult, ScanStatus, ScannerPrefill } from "@/types/scan";
 
 interface CallScannerProps {
   onResult: (result: ScanResult) => void;
   initialTranscript?: string;
+  prefill?: ScannerPrefill | null;
 }
 
 const PRESET_CALLS = [
@@ -36,12 +37,50 @@ const PRESET_CALLS = [
   },
 ];
 
-export function CallScanner({ onResult, initialTranscript = "" }: CallScannerProps) {
+export function CallScanner({ onResult, initialTranscript = "", prefill }: CallScannerProps) {
   const [transcript, setTranscript] = useState(initialTranscript || PRESET_CALLS[0].transcript);
   const [callerId, setCallerId] = useState(PRESET_CALLS[0].callerId);
   const [status, setStatus] = useState<ScanStatus>("idle");
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef<any>(null);
+  const lastNonceRef = useRef<number | null>(null);
+
+  const executeScan = useCallback(
+    async (cId: string, script: string) => {
+      if (!script.trim()) {
+        toast.error("Please enter or speak a call transcript to scan.");
+        return;
+      }
+
+      setStatus("scanning");
+      try {
+        const res = await scanCall({
+          transcript: script.trim(),
+          caller_claimed_id: cId.trim() || undefined,
+        });
+        onResult({ ...res, caller_claimed_id: cId.trim() } as any);
+        setStatus("complete");
+        toast.success("Call vishing analysis complete");
+      } catch (err) {
+        setStatus("error");
+        toast.error(getAxiosErrorMessage(err));
+      }
+    },
+    [onResult]
+  );
+
+  useEffect(() => {
+    if (prefill && prefill.tab === "call" && prefill.nonce !== lastNonceRef.current) {
+      lastNonceRef.current = prefill.nonce;
+      const nextCaller = prefill.callCallerId ?? PRESET_CALLS[0].callerId;
+      const nextTranscript = prefill.callTranscript ?? PRESET_CALLS[0].transcript;
+      setCallerId(nextCaller);
+      setTranscript(nextTranscript);
+      if (prefill.autoRun && nextTranscript.trim()) {
+        void executeScan(nextCaller, nextTranscript);
+      }
+    }
+  }, [prefill, executeScan]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -106,24 +145,7 @@ export function CallScanner({ onResult, initialTranscript = "" }: CallScannerPro
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!transcript.trim()) {
-      toast.error("Please enter or speak a call transcript to scan.");
-      return;
-    }
-
-    setStatus("scanning");
-    try {
-      const res = await scanCall({
-        transcript: transcript.trim(),
-        caller_claimed_id: callerId.trim() || undefined,
-      });
-      onResult({ ...res, caller_claimed_id: callerId.trim() } as any);
-      setStatus("complete");
-      toast.success("Call vishing analysis complete");
-    } catch (err) {
-      setStatus("error");
-      toast.error(getAxiosErrorMessage(err));
-    }
+    await executeScan(callerId, transcript);
   };
 
   const isScanning = status === "scanning";

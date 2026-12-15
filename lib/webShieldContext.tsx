@@ -14,6 +14,7 @@ interface WebShieldContextType {
   showPopup: (result: ScanResult, targetUrl?: string) => void;
   closePopup: () => void;
   currentResult: ScanResult | null;
+  lastVisitedUrl: string;
 }
 
 const WebShieldContext = createContext<WebShieldContextType | undefined>(undefined);
@@ -54,54 +55,28 @@ export function WebShieldProvider({ children }: { children: React.ReactNode }) {
         return null;
       }
 
+      const normalized = /^https?:\/\//i.test(urlToScan.trim())
+        ? urlToScan.trim()
+        : `https://${urlToScan.trim()}`;
+
       setIsChecking(true);
-      setTargetUrl(urlToScan);
+      setTargetUrl(normalized);
 
       try {
-        const result = await scanUrl(urlToScan);
+        const result = await scanUrl(normalized);
         setCurrentResult(result);
-        setIsOpen(true);
+
+        if (isShieldActive) {
+          setIsOpen(true);
+        } else {
+          toast("Web Shield is paused — page loaded without interception", { icon: "⚠️" });
+        }
         return result;
-      } catch (err) {
-        console.error("Shield scan error:", err);
-        // Fallback mock scan so user always sees the prompt even if backend API fails
-        const isMalicious =
-          urlToScan.includes("malware") ||
-          urlToScan.includes("phish") ||
-          urlToScan.includes("hack") ||
-          urlToScan.includes("steal") ||
-          urlToScan.includes("bank-update") ||
-          urlToScan.includes("free-crypto");
-
-        const fallbackResult: ScanResult = {
-          type: "url",
-          url: urlToScan,
-          threatLevel: isMalicious ? "malicious" : "safe",
-          riskScore: isMalicious ? 92 : 4,
-          threatTypes: isMalicious ? ["PHISHING", "MALWARE"] : ["CLEAN"],
-          sources: ["PhishGuard Threat Engine", "Google Safe Browsing"],
-          details: {
-            googleSafeBrowsing: {
-              matched: isMalicious,
-              threats: isMalicious ? ["MALWARE", "SOCIAL_ENGINEERING"] : [],
-            },
-            virusTotal: {
-              positives: isMalicious ? 48 : 0,
-              total: 72,
-            },
-          },
-          scannedAt: new Date().toISOString(),
-          isMock: true,
-        };
-
-        setCurrentResult(fallbackResult);
-        setIsOpen(true);
-        return fallbackResult;
       } finally {
         setIsChecking(false);
       }
     },
-    []
+    [isShieldActive]
   );
 
   return (
@@ -114,6 +89,7 @@ export function WebShieldProvider({ children }: { children: React.ReactNode }) {
         showPopup,
         closePopup,
         currentResult,
+        lastVisitedUrl: targetUrl,
       }}
     >
       {children}

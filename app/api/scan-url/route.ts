@@ -7,8 +7,9 @@ import type { UrlScanResult } from "@/types/scan";
 const BACKEND_URL = process.env.BACKEND_URL || "http://127.0.0.1:8000";
 
 function deterministicUrlAnalysis(rawUrl: string): UrlScanResult {
-  const url = rawUrl.toLowerCase();
-  let riskScore = 12;
+  const url = rawUrl.toLowerCase().trim();
+  const normalized = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+  let riskScore = 8;
   const indicators: string[] = [];
   const xai_breakdown: any[] = [];
 
@@ -23,62 +24,108 @@ function deterministicUrlAnalysis(rawUrl: string): UrlScanResult {
     });
   }
 
-  const suspiciousTlds = [".xyz", ".top", ".club", ".work", ".tk", ".ml", ".ga", ".cf", ".cam", ".link", ".click"];
+  const suspiciousTlds = [".xyz", ".top", ".club", ".work", ".tk", ".ml", ".ga", ".cf", ".cam", ".link", ".click", ".info"];
   for (const tld of suspiciousTlds) {
     if (url.includes(tld)) {
-      riskScore += 25;
+      riskScore += 28;
       indicators.push(`High-abuse top-level domain (${tld})`);
       xai_breakdown.push({
         name: "Abused TLD",
-        impact: 25,
+        impact: 28,
         description: `TLD ${tld} has a high global abuse score for malware and phishing distribution.`
       });
       break;
     }
   }
 
-  const brands = ["sbi", "hdfc", "icici", "paytm", "phonepe", "gpay", "bescom", "india post", "aadhaar", "google", "apple"];
+  const executableWords = [".exe", ".apk", ".scr", ".bat", "malware", "payload", "installer", "dropper", "trojan"];
+  const matchedExec = executableWords.filter((w) => url.includes(w));
+  if (matchedExec.length > 0) {
+    const impact = Math.min(35 + matchedExec.length * 15, 65);
+    riskScore += impact;
+    indicators.push(`Malicious payload / executable signature (${matchedExec.slice(0, 3).join(", ")})`);
+    xai_breakdown.push({
+      name: "Executable / Malware Payload",
+      impact,
+      description: "URL references high-risk executable binaries or known malware delivery paths."
+    });
+  }
+
+  const brands = [
+    "paypal", "amazon", "microsoft", "netflix", "sbi", "hdfc",
+    "icici", "axis", "paytm", "phonepe", "gpay", "bescom",
+    "india post", "aadhaar", "google", "apple"
+  ];
   for (const brand of brands) {
     if (url.includes(brand) && !url.includes(`${brand}.com`) && !url.includes(`${brand}.co.in`)) {
-      riskScore += 40;
+      riskScore += 42;
       indicators.push(`Typosquatting / brand spoofing detected: '${brand}'`);
       xai_breakdown.push({
         name: `Brand Impersonation (${brand.toUpperCase()})`,
-        impact: 40,
+        impact: 42,
         description: `Domain mimics legitimate entity '${brand}' through typosquatting or path injection.`
       });
       break;
     }
   }
 
-  const phishingWords = ["verify", "kyc", "pan", "login", "update", "bill", "disconnect", "electricity", "apk", "secure"];
+  const shorteners = ["bit.ly", "tinyurl.com", "t.co", "rb.gy", "is.gd", "shorturl"];
+  if (shorteners.some((s) => url.includes(s))) {
+    riskScore += 25;
+    indicators.push("Obfuscated URL shortener redirect");
+    xai_breakdown.push({
+      name: "URL Shortener Redirect",
+      impact: 25,
+      description: "Shortened link conceals the final destination domain from user inspection."
+    });
+  }
+
+  const phishingWords = [
+    "verify", "verification", "kyc", "pan", "login", "update",
+    "bill", "disconnect", "electricity", "secure", "security",
+    "free", "crypto", "bonus", "reward", "prize"
+  ];
   const matched = phishingWords.filter((w) => url.includes(w));
   if (matched.length > 0) {
-    const impact = Math.min(matched.length * 12, 35);
+    const impact = Math.min(matched.length * 12, 36);
     riskScore += impact;
     indicators.push(`Phishing trigger keywords: ${matched.join(", ")}`);
     xai_breakdown.push({
       name: "Urgency / Phishing Keywords",
       impact,
-      description: `Target contains sensitive financial or urgency keywords (${matched.slice(0, 3).join(", ")}).`
+      description: `Target contains sensitive financial or lure keywords (${matched.slice(0, 3).join(", ")}).`
     });
   }
 
-  riskScore = Math.min(Math.max(riskScore, 10), 98);
+  riskScore = Math.min(Math.max(riskScore, 6), 98);
   const threatLevel = riskScore >= 70 ? "blocked" : riskScore >= 35 ? "warning" : "safe";
+
+  let hostname = rawUrl;
+  try {
+    hostname = new URL(normalized).hostname;
+  } catch {
+    hostname = rawUrl;
+  }
 
   return {
     type: "url",
     url: rawUrl,
     threatLevel,
     riskScore,
-    threatTypes: riskScore >= 70 ? ["PHISHING", "BRAND_SPOOFING"] : riskScore >= 35 ? ["SOCIAL_ENGINEERING"] : ["CLEAN"],
+    threatTypes:
+      matchedExec.length > 0
+        ? ["MALWARE", "PHISHING"]
+        : riskScore >= 70
+        ? ["PHISHING", "BRAND_SPOOFING"]
+        : riskScore >= 35
+        ? ["SOCIAL_ENGINEERING"]
+        : ["CLEAN"],
     sources: ["PhishGuard Lexical Engine", "Entropy Analyzer", "Levenshtein Brand Registry"],
     recommendedAction: riskScore >= 70 ? "BLOCK_IMMEDIATELY" : riskScore >= 35 ? "WARN_OVERLAY" : "ALLOW",
     indicators: indicators.length > 0 ? indicators : ["Valid domain syntax", "Standard TLD", "No known homoglyphs"],
     xai_breakdown,
     details: {
-      domain: new URL(rawUrl.startsWith("http") ? rawUrl : `https://${rawUrl}`).hostname,
+      domain: hostname,
       homoglyphDetected: false,
       entropy: 3.8
     },
@@ -95,7 +142,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "URL is required." }, { status: 400 });
     }
 
-    // Try forwarding to Python FastAPI backend
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 3000);

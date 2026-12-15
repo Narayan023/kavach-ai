@@ -6,20 +6,26 @@ import toast from "react-hot-toast";
 
 interface AuthContextType extends AuthState {
   login: (email: string, password: string) => Promise<boolean>;
-  signup: (name: string, email: string, password: string, role?: UserProfile["role"]) => Promise<boolean>;
+  signup: (
+    name: string,
+    email: string,
+    password: string,
+    role?: UserProfile["role"]
+  ) => Promise<boolean>;
   logout: () => void;
   quickLogin: (presetRole?: "Analyst" | "SecOps" | "Researcher") => void;
 }
 
-const STORAGE_KEY = "phishguard_auth_user";
+const STORAGE_KEY = "phishguard_user";
+const ACCOUNTS_KEY = "phishguard_accounts";
 
 const DEMO_USERS: Record<string, UserProfile> = {
   Analyst: {
     id: "usr_analyst_01",
     name: "Aarav Sharma",
-    email: "aarav.sharma@cyberdefense.gov.in",
+    email: "aarav.sharma@phishguard.ai",
     role: "Security Analyst",
-    organization: "National Cyber Coordination Centre",
+    organization: "PhishGuard Threat Defense",
     joinedAt: "2024-03-15T09:00:00Z",
   },
   SecOps: {
@@ -33,9 +39,9 @@ const DEMO_USERS: Record<string, UserProfile> = {
   Researcher: {
     id: "usr_research_03",
     name: "Vikram Sengupta",
-    email: "vikram@threatintel.org",
+    email: "vikram@phishguard.ai",
     role: "Threat Researcher",
-    organization: "ZeroDay Research Lab",
+    organization: "PhishGuard Research Lab",
     joinedAt: "2023-11-20T14:15:00Z",
   },
 };
@@ -46,13 +52,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Restore session from localStorage on mount
   useEffect(() => {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
+      const stored =
+        localStorage.getItem(STORAGE_KEY) ||
+        localStorage.getItem("phishguard_auth_user");
       if (stored) {
         const parsed = JSON.parse(stored) as UserProfile;
         setUser(parsed);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
       }
     } catch {
       // Ignore JSON parse errors
@@ -61,24 +69,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const login = async (email: string, _password: string): Promise<boolean> => {
-    setIsLoading(true);
-    // Simulate brief authentication network delay
-    await new Promise((r) => setTimeout(r, 600));
+  const login = async (email: string, password: string): Promise<boolean> => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      toast.error("Please enter a valid email address.");
+      return false;
+    }
+    if (!password || password.length < 6) {
+      toast.error("Password must be at least 6 characters.");
+      return false;
+    }
 
-    // Match or create profile
-    const existing = Object.values(DEMO_USERS).find(
-      (u) => u.email.toLowerCase() === email.toLowerCase()
+    setIsLoading(true);
+    await new Promise((r) => setTimeout(r, 250));
+
+    let savedAccounts: Record<string, UserProfile> = {};
+    try {
+      const raw = localStorage.getItem(ACCOUNTS_KEY);
+      if (raw) savedAccounts = JSON.parse(raw);
+    } catch {
+      // Ignore
+    }
+
+    const demoMatch = Object.values(DEMO_USERS).find(
+      (u) => u.email.toLowerCase() === cleanEmail
     );
 
-    const loggedInUser: UserProfile = existing || {
-      id: `usr_${Date.now().toString(36)}`,
-      name: email.split("@")[0].replace(/[._]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
-      email,
-      role: "Security Analyst",
-      organization: "PhishGuard Defense",
-      joinedAt: new Date().toISOString(),
-    };
+    const loggedInUser: UserProfile = savedAccounts[cleanEmail] ||
+      demoMatch || {
+        id: `usr_${Date.now().toString(36)}`,
+        name: cleanEmail
+          .split("@")[0]
+          .replace(/[._-]/g, " ")
+          .replace(/\b\w/g, (c) => c.toUpperCase()),
+        email: cleanEmail,
+        role: "Security Analyst",
+        organization: "PhishGuard Defense",
+        joinedAt: new Date().toISOString(),
+      };
 
     setUser(loggedInUser);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(loggedInUser));
@@ -90,39 +118,65 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signup = async (
     name: string,
     email: string,
-    _password: string,
+    password: string,
     role: UserProfile["role"] = "Security Analyst"
   ): Promise<boolean> => {
+    const cleanName = name.trim();
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (!cleanName) {
+      toast.error("Please enter your full name.");
+      return false;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      toast.error("Please enter a valid email address.");
+      return false;
+    }
+    if (!password || password.length < 6) {
+      toast.error("Password must be at least 6 characters.");
+      return false;
+    }
+
     setIsLoading(true);
-    await new Promise((r) => setTimeout(r, 700));
+    await new Promise((r) => setTimeout(r, 250));
 
     const newUser: UserProfile = {
       id: `usr_${Date.now().toString(36)}`,
-      name: name.trim(),
-      email: email.trim().toLowerCase(),
+      name: cleanName,
+      email: cleanEmail,
       role,
-      organization: "Autonomous Security Team",
+      organization: "PhishGuard Defense",
       joinedAt: new Date().toISOString(),
     };
+
+    try {
+      const raw = localStorage.getItem(ACCOUNTS_KEY);
+      const savedAccounts: Record<string, UserProfile> = raw ? JSON.parse(raw) : {};
+      savedAccounts[cleanEmail] = newUser;
+      localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(savedAccounts));
+    } catch {
+      // Ignore storage error
+    }
 
     setUser(newUser);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(newUser));
     setIsLoading(false);
-    toast.success(`Account created successfully! Welcome, ${newUser.name}.`);
+    toast.success(`Account created! Welcome, ${newUser.name}.`);
     return true;
   };
 
   const logout = () => {
     setUser(null);
     localStorage.removeItem(STORAGE_KEY);
-    toast.success("Successfully logged out.");
+    localStorage.removeItem("phishguard_auth_user");
+    toast.success("Signed out of PhishGuard.");
   };
 
   const quickLogin = (presetRole: "Analyst" | "SecOps" | "Researcher" = "Analyst") => {
     const demo = DEMO_USERS[presetRole];
     setUser(demo);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(demo));
-    toast.success(`Signed in as demo ${demo.role}: ${demo.name}`);
+    toast.success(`Signed in as ${demo.name} (${demo.role})`);
   };
 
   return (

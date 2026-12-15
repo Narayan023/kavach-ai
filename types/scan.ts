@@ -260,6 +260,21 @@ export type ScanResult =
 export type ScanStatus = "idle" | "scanning" | "complete" | "error";
 export type ScanTab = "url" | "image" | "sms" | "upi" | "apk" | "call" | "guardian";
 
+export interface ScannerPrefill {
+  nonce: number;
+  tab: ScanTab;
+  autoRun?: boolean;
+  url?: string;
+  smsSender?: string;
+  smsMessage?: string;
+  upiString?: string;
+  upiSurroundingText?: string;
+  apkFileName?: string;
+  apkPermissions?: string[];
+  callCallerId?: string;
+  callTranscript?: string;
+}
+
 export interface ScanError {
   message: string;
   code?: string;

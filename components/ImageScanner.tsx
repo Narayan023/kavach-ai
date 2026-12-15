@@ -3,7 +3,7 @@
 import { useState, useCallback } from "react";
 import { useDropzone } from "react-dropzone";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, X, FileImage, ArrowRight } from "lucide-react";
+import { Upload, X, FileImage, ArrowRight, Sparkles } from "lucide-react";
 import toast from "react-hot-toast";
 import { validateImageFile, formatFileSize } from "@/lib/validators";
 import { scanImage, getAxiosErrorMessage } from "@/lib/apiClient";
@@ -62,12 +62,10 @@ export function ImageScanner({ onResult }: ImageScannerProps) {
     setStatus("idle");
   };
 
-  const handleScan = async () => {
-    if (!file) return;
+  const runScanOnFile = async (targetFile: File) => {
     setStatus("scanning");
-
     try {
-      const result = await scanImage(file);
+      const result = await scanImage(targetFile);
       onResult(result);
       setStatus("complete");
       toast.success("Image forensics scan complete");
@@ -78,11 +76,63 @@ export function ImageScanner({ onResult }: ImageScannerProps) {
     }
   };
 
+  const handleScan = async () => {
+    if (!file) return;
+    await runScanOnFile(file);
+  };
+
+  const handleLoadSampleImage = async () => {
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = 640;
+      canvas.height = 360;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.fillStyle = "#FFF1F2";
+        ctx.fillRect(0, 0, 640, 360);
+        ctx.fillStyle = "#BE123C";
+        ctx.fillRect(0, 0, 640, 72);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "bold 24px sans-serif";
+        ctx.fillText("URGENT: BANK KYC SUSPENDED", 28, 45);
+        ctx.fillStyle = "#0F172A";
+        ctx.font = "bold 20px sans-serif";
+        ctx.fillText("Congratulations! Claim Rs. 4,999 Cashback Reward", 28, 130);
+        ctx.font = "16px monospace";
+        ctx.fillStyle = "#475569";
+        ctx.fillText("Scan QR immediately or your SBI account will freeze.", 28, 175);
+        ctx.fillText("Link: https://sbi-kyc-winner-verify.xyz", 28, 215);
+      }
+
+      const dataUrl = canvas.toDataURL("image/png");
+      const blob = await (await fetch(dataUrl)).blob();
+      const sampleFile = new File([blob], "fake_kyc_winner_scam.png", { type: "image/png" });
+
+      setPreview(dataUrl);
+      setFile(sampleFile);
+      toast.success("Sample phishing screenshot loaded");
+      await runScanOnFile(sampleFile);
+    } catch {
+      toast.error("Could not generate sample test image.");
+    }
+  };
+
   return (
     <div className="space-y-4">
-      <label className="block text-xs font-bold text-[#475569] dark:text-[#94A3B8] uppercase tracking-wider">
-        Target Image or Screenshot
-      </label>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="block text-xs font-bold text-[#475569] dark:text-[#94A3B8] uppercase tracking-wider">
+          Target Image or Screenshot
+        </label>
+        <button
+          type="button"
+          onClick={handleLoadSampleImage}
+          disabled={isScanning}
+          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#F8FAFC] dark:bg-white/[0.04] border border-[#E2E8F0] dark:border-white/[0.08] hover:border-[#4F46E5] text-xs font-semibold text-[#4F46E5] dark:text-indigo-300 transition-colors disabled:opacity-50"
+        >
+          <Sparkles className="w-3.5 h-3.5 text-[#B45309] dark:text-amber-400" />
+          <span>Load &amp; Test Sample Screenshot</span>
+        </button>
+      </div>
 
       {!file ? (
         <div
@@ -154,6 +204,7 @@ export function ImageScanner({ onResult }: ImageScannerProps) {
 
               {!isScanning && (
                 <button
+                  type="button"
                   onClick={handleClear}
                   className="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-white/95 dark:bg-[#131A2A]/95 border border-[#E2E8F0] dark:border-white/[0.08] flex items-center justify-center text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white shadow-sm transition-colors"
                 >
@@ -176,6 +227,7 @@ export function ImageScanner({ onResult }: ImageScannerProps) {
           </div>
 
           <button
+            type="button"
             onClick={handleScan}
             disabled={isScanning}
             className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm"

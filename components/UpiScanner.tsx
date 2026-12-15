@@ -1,24 +1,64 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
 import { QrCode, ArrowRight, Sparkles, ShieldAlert, CheckCircle2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { scanUpi, getAxiosErrorMessage } from "@/lib/apiClient";
-import type { ScanResult, ScanStatus } from "@/types/scan";
+import type { ScanResult, ScanStatus, ScannerPrefill } from "@/types/scan";
 
 interface UpiScannerProps {
   onResult: (result: ScanResult) => void;
   initialUpi?: string;
+  prefill?: ScannerPrefill | null;
 }
 
-export function UpiScanner({ onResult, initialUpi = "" }: UpiScannerProps) {
+export function UpiScanner({ onResult, initialUpi = "", prefill }: UpiScannerProps) {
   const [upiString, setUpiString] = useState(initialUpi);
   const [surroundingText, setSurroundingText] = useState("");
   const [qrBase64, setQrBase64] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [status, setStatus] = useState<ScanStatus>("idle");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const lastNonceRef = useRef<number | null>(null);
+
+  const executeScan = useCallback(
+    async (upiVal: string, ctxVal: string, qrVal: string | null) => {
+      if (!upiVal.trim() && !qrVal) {
+        toast.error("Please paste a UPI string or upload a QR Code image.");
+        return;
+      }
+
+      setStatus("scanning");
+      try {
+        const res = await scanUpi({
+          upi_string: upiVal.trim(),
+          qr_image_base64: qrVal || undefined,
+          surrounding_text: ctxVal.trim() || undefined,
+        });
+        onResult(res);
+        setStatus("complete");
+        toast.success("UPI intent scan complete");
+      } catch (err) {
+        setStatus("error");
+        toast.error(getAxiosErrorMessage(err));
+      }
+    },
+    [onResult]
+  );
+
+  useEffect(() => {
+    if (prefill && prefill.tab === "upi" && prefill.nonce !== lastNonceRef.current) {
+      lastNonceRef.current = prefill.nonce;
+      const nextUpi = prefill.upiString ?? "";
+      const nextCtx = prefill.upiSurroundingText ?? "";
+      setUpiString(nextUpi);
+      setSurroundingText(nextCtx);
+      if (prefill.autoRun && nextUpi.trim()) {
+        void executeScan(nextUpi, nextCtx, null);
+      }
+    }
+  }, [prefill, executeScan]);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -35,25 +75,7 @@ export function UpiScanner({ onResult, initialUpi = "" }: UpiScannerProps) {
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!upiString.trim() && !qrBase64) {
-      toast.error("Please paste a UPI string or upload a QR Code image.");
-      return;
-    }
-
-    setStatus("scanning");
-    try {
-      const res = await scanUpi({
-        upi_string: upiString.trim(),
-        qr_image_base64: qrBase64 || undefined,
-        surrounding_text: surroundingText.trim() || undefined,
-      });
-      onResult(res);
-      setStatus("complete");
-      toast.success("UPI intent scan complete");
-    } catch (err) {
-      setStatus("error");
-      toast.error(getAxiosErrorMessage(err));
-    }
+    await executeScan(upiString, surroundingText, qrBase64);
   };
 
   const isScanning = status === "scanning";

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Bell, X } from "lucide-react";
+import { Bell, X, Shield } from "lucide-react";
 import { Sidebar, type AppView } from "@/components/Sidebar";
 import { TopHeader } from "@/components/TopHeader";
 import { ScanTool } from "@/components/ScanTool";
@@ -13,15 +13,25 @@ import { LiveWebInterceptor } from "@/components/LiveWebInterceptor";
 import { PhoneSimulator } from "@/components/PhoneSimulator";
 import { ScamSimulationLab } from "@/components/ScamSimulationLab";
 import { ShieldSetupView } from "@/components/ShieldSetupView";
+import { AuthGate } from "@/components/AuthGate";
 import { useGuardian } from "@/lib/guardianContext";
-import type { ScanResult, ScanTab, GuardianScanResult } from "@/types/scan";
+import { useAuth } from "@/lib/authContext";
+import type {
+  ScanResult,
+  ScanTab,
+  GuardianScanResult,
+  ScannerPrefill,
+} from "@/types/scan";
 
 export default function HomePage() {
+  const { isAuthenticated, isLoading } = useAuth();
+
   const [activeView, setActiveView] = useState<AppView>("scanner");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [currentResult, setCurrentResult] = useState<ScanResult | null>(null);
   const [activeTab, setActiveTab] = useState<ScanTab>("url");
+  const [scannerPrefill, setScannerPrefill] = useState<ScannerPrefill | null>(null);
   const [history, setHistory] = useState<ScanResult[]>([]);
   const [isBugDispatched, setIsBugDispatched] = useState(false);
   const [dispatchedBugCount, setDispatchedBugCount] = useState(0);
@@ -33,13 +43,14 @@ export default function HomePage() {
     setHistory((prev) => [result, ...prev].slice(0, 10));
   }, []);
 
-  const handleQuickEngineResult = useCallback(
-    (tab: ScanTab, result: ScanResult) => {
-      setActiveTab(tab);
-      handleResult(result);
-    },
-    [handleResult]
-  );
+  const handleDispatchPrefill = useCallback((prefill: Omit<ScannerPrefill, "nonce">) => {
+    setActiveView("scanner");
+    setActiveTab(prefill.tab);
+    setScannerPrefill({
+      ...prefill,
+      nonce: Date.now(),
+    });
+  }, []);
 
   const handleTriggerScheduledSweep = useCallback(() => {
     setActiveView("scanner");
@@ -80,6 +91,25 @@ export default function HomePage() {
       setActiveTab("guardian");
     };
   }, [handleTriggerScheduledSweep, onAlertSweepRef, onOpenGuardianRef]);
+
+  // Clean hydration gate before localStorage session is checked
+  if (isLoading) {
+    return (
+      <div className="min-h-screen workspace-canvas flex flex-col items-center justify-center gap-3 px-4">
+        <div className="w-11 h-11 rounded-2xl bg-[#4F46E5] text-white flex items-center justify-center shadow-sm">
+          <Shield className="w-6 h-6 animate-pulse" />
+        </div>
+        <p className="text-xs font-mono font-semibold text-[#64748B] dark:text-[#94A3B8]">
+          Verifying PhishGuard session...
+        </p>
+      </div>
+    );
+  }
+
+  // First-page Sign-In / Sign-Up Gate when not authenticated
+  if (!isAuthenticated) {
+    return <AuthGate />;
+  }
 
   return (
     <div className="min-h-screen workspace-canvas text-[#0F172A] dark:text-[#F8FAFC] flex">
@@ -178,9 +208,10 @@ export default function HomePage() {
                       setDispatchedBugCount((c) => c + 1);
                     }}
                     dispatchedBugCount={dispatchedBugCount}
+                    prefill={scannerPrefill}
                   />
 
-                  <ActiveEnginesCard onSelectResult={handleQuickEngineResult} />
+                  <ActiveEnginesCard onQuickTest={handleDispatchPrefill} />
 
                   {currentResult && <ThreatResult result={currentResult} />}
                 </div>
@@ -211,8 +242,10 @@ export default function HomePage() {
               >
                 <ScamSimulationLab
                   onResultRecorded={(res) => {
+                    setCurrentResult(res);
                     setHistory((prev) => [res, ...prev].slice(0, 10));
                   }}
+                  onPasteToScanner={handleDispatchPrefill}
                 />
               </motion.div>
             )}

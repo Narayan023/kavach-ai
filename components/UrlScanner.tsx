@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Search, X, ArrowRight } from "lucide-react";
 import toast from "react-hot-toast";
@@ -8,47 +8,71 @@ import { validateUrl } from "@/lib/validators";
 import { scanUrl, getAxiosErrorMessage } from "@/lib/apiClient";
 import { useWebShield } from "@/lib/webShieldContext";
 import { ScanAnimation } from "./ScanAnimation";
-import type { ScanResult, ScanStatus } from "@/types/scan";
+import type { ScanResult, ScanStatus, ScannerPrefill } from "@/types/scan";
 
 interface UrlScannerProps {
   onResult: (result: ScanResult) => void;
+  prefill?: ScannerPrefill | null;
 }
 
-export function UrlScanner({ onResult }: UrlScannerProps) {
+export function UrlScanner({ onResult, prefill }: UrlScannerProps) {
   const [url, setUrl] = useState("");
   const [status, setStatus] = useState<ScanStatus>("idle");
   const [validationError, setValidationError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const lastNonceRef = useRef<number | null>(null);
 
   const { showPopup, isShieldActive } = useWebShield();
 
+  const executeScan = useCallback(
+    async (targetUrl: string) => {
+      const { valid, error } = validateUrl(targetUrl);
+      if (!valid) {
+        setValidationError(error || "Invalid URL");
+        toast.error(error || "Invalid URL format");
+        return;
+      }
+
+      setValidationError(null);
+      setStatus("scanning");
+
+      try {
+        const result = await scanUrl(targetUrl);
+        onResult(result);
+        setStatus("complete");
+        toast.success("URL inspection complete");
+
+        if (isShieldActive) {
+          showPopup(result, targetUrl);
+        }
+      } catch (err) {
+        const msg = getAxiosErrorMessage(err);
+        setStatus("error");
+        toast.error(msg);
+      }
+    },
+    [isShieldActive, onResult, showPopup]
+  );
+
+  useEffect(() => {
+    if (
+      prefill &&
+      prefill.tab === "url" &&
+      prefill.nonce !== lastNonceRef.current &&
+      prefill.url !== undefined
+    ) {
+      lastNonceRef.current = prefill.nonce;
+      setUrl(prefill.url);
+      setValidationError(null);
+      if (prefill.autoRun) {
+        void executeScan(prefill.url);
+      }
+    }
+  }, [prefill, executeScan]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    const { valid, error } = validateUrl(url);
-    if (!valid) {
-      setValidationError(error || "Invalid URL");
-      toast.error(error || "Invalid URL format");
-      return;
-    }
-
-    setValidationError(null);
-    setStatus("scanning");
-
-    try {
-      const result = await scanUrl(url);
-      onResult(result);
-      setStatus("complete");
-      toast.success("URL inspection complete");
-
-      if (isShieldActive) {
-        showPopup(result, url);
-      }
-    } catch (err) {
-      const msg = getAxiosErrorMessage(err);
-      setStatus("error");
-      toast.error(msg);
-    }
+    await executeScan(url);
   };
 
   const handleClear = () => {

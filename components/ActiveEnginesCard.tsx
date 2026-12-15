@@ -1,13 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { Cpu, Zap, Link2, MessageSquare, QrCode, FileCode, ArrowUpRight } from "lucide-react";
-import toast from "react-hot-toast";
-import { scanUrl, scanSms, scanUpi, scanApk, getAxiosErrorMessage } from "@/lib/apiClient";
-import type { ScanResult, ScanTab } from "@/types/scan";
+import type { ScannerPrefill } from "@/types/scan";
 
 interface ActiveEnginesCardProps {
-  onSelectResult: (tab: ScanTab, result: ScanResult) => void;
+  onQuickTest: (prefill: Omit<ScannerPrefill, "nonce">) => void;
 }
 
 const ACTIVE_ENGINES = [
@@ -17,30 +15,7 @@ const ACTIVE_ENGINES = [
   { name: "APK Manifest Guard", latency: "18ms" },
 ];
 
-export function ActiveEnginesCard({ onSelectResult }: ActiveEnginesCardProps) {
-  const [runningId, setRunningId] = useState<string | null>(null);
-
-  const runQuickTest = async (
-    id: string,
-    tab: ScanTab,
-    label: string,
-    runner: () => Promise<ScanResult>
-  ) => {
-    setRunningId(id);
-    toast.loading(`Running ${label}...`, { id: "quick-engine-toast" });
-    try {
-      const res = await runner();
-      onSelectResult(tab, res);
-      toast.success(`${label} completed (${res.riskScore}/100)`, {
-        id: "quick-engine-toast",
-      });
-    } catch (err) {
-      toast.error(getAxiosErrorMessage(err), { id: "quick-engine-toast" });
-    } finally {
-      setRunningId(null);
-    }
-  };
-
+export function ActiveEnginesCard({ onQuickTest }: ActiveEnginesCardProps) {
   return (
     <div className="bg-[#FFFFFF] dark:bg-[#131A2A] border border-[#E2E8F0] dark:border-white/[0.08] rounded-2xl shadow-[0_4px_24px_-4px_rgba(15,23,42,0.06)] dark:shadow-[0_4px_24px_-4px_rgba(0,0,0,0.35)] p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -69,7 +44,7 @@ export function ActiveEnginesCard({ onSelectResult }: ActiveEnginesCardProps) {
         ))}
       </div>
 
-      {/* Compact Quick Test Triggers */}
+      {/* Compact Quick Test Triggers (Switches tab + populates input + auto-scans) */}
       <div className="pt-3 border-t border-[#E2E8F0] dark:border-white/[0.08] flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#64748B] dark:text-[#94A3B8] mr-1">
           <Zap className="w-3.5 h-3.5 text-[#4F46E5] dark:text-indigo-400" />
@@ -78,13 +53,14 @@ export function ActiveEnginesCard({ onSelectResult }: ActiveEnginesCardProps) {
 
         <button
           type="button"
-          disabled={runningId !== null}
           onClick={() =>
-            runQuickTest("url", "url", "Phishing URL Check", () =>
-              scanUrl("https://sbi-kyc-update-verify.xyz/login")
-            )
+            onQuickTest({
+              tab: "url",
+              autoRun: true,
+              url: "https://sbi-kyc-update-verify.xyz/login",
+            })
           }
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-white/[0.04] border border-[#E2E8F0] dark:border-white/[0.08] hover:border-[#4F46E5] text-[#0F172A] dark:text-[#F8FAFC] text-xs font-medium transition-colors disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-white/[0.04] border border-[#E2E8F0] dark:border-white/[0.08] hover:border-[#4F46E5] text-[#0F172A] dark:text-[#F8FAFC] text-xs font-medium transition-colors"
         >
           <Link2 className="w-3 h-3 text-[#4F46E5] dark:text-indigo-400" />
           <span>Phishing URL</span>
@@ -93,16 +69,16 @@ export function ActiveEnginesCard({ onSelectResult }: ActiveEnginesCardProps) {
 
         <button
           type="button"
-          disabled={runningId !== null}
           onClick={() =>
-            runQuickTest("sms", "sms", "Smishing SMS Check", async () => {
-              const msg =
-                "Dear customer, your electricity power will be disconnected tonight at 9:30 PM from BESCOM power office. Contact +91 9876543210.";
-              const r = await scanSms("+91 9876543210", msg);
-              return { ...r, message_text: msg } as any;
+            onQuickTest({
+              tab: "sms",
+              autoRun: true,
+              smsSender: "+91 9876543210",
+              smsMessage:
+                "Dear customer, your electricity power will be disconnected tonight at 9:30 PM from BESCOM power office because your previous month bill was not updated. Please contact +91 9876543210 or install http://bescom-bill-update.xyz/app.apk",
             })
           }
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-white/[0.04] border border-[#E2E8F0] dark:border-white/[0.08] hover:border-[#4F46E5] text-[#0F172A] dark:text-[#F8FAFC] text-xs font-medium transition-colors disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-white/[0.04] border border-[#E2E8F0] dark:border-white/[0.08] hover:border-[#4F46E5] text-[#0F172A] dark:text-[#F8FAFC] text-xs font-medium transition-colors"
         >
           <MessageSquare className="w-3 h-3 text-[#B45309] dark:text-amber-400" />
           <span>Utility Smishing</span>
@@ -111,17 +87,16 @@ export function ActiveEnginesCard({ onSelectResult }: ActiveEnginesCardProps) {
 
         <button
           type="button"
-          disabled={runningId !== null}
           onClick={() =>
-            runQuickTest("upi", "upi", "Reverse-UPI Intent Check", () =>
-              scanUpi({
-                upi_string:
-                  "upi://pay?pa=fraudster99@ybl&pn=Cashback_Reward_Claim&am=4999&cu=INR",
-                surrounding_text: "Scan QR to receive ₹4,999 cashback.",
-              })
-            )
+            onQuickTest({
+              tab: "upi",
+              autoRun: true,
+              upiString:
+                "upi://pay?pa=fraudster99@ybl&pn=Cashback_Reward_Claim&am=4999&cu=INR&tn=Claim_Cashback",
+              upiSurroundingText: "Scan QR to receive ₹4,999 OLX cashback into your bank.",
+            })
           }
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-white/[0.04] border border-[#E2E8F0] dark:border-white/[0.08] hover:border-[#4F46E5] text-[#0F172A] dark:text-[#F8FAFC] text-xs font-medium transition-colors disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-white/[0.04] border border-[#E2E8F0] dark:border-white/[0.08] hover:border-[#4F46E5] text-[#0F172A] dark:text-[#F8FAFC] text-xs font-medium transition-colors"
         >
           <QrCode className="w-3 h-3 text-[#BE123C] dark:text-rose-400" />
           <span>Reverse-UPI QR</span>
@@ -130,20 +105,22 @@ export function ActiveEnginesCard({ onSelectResult }: ActiveEnginesCardProps) {
 
         <button
           type="button"
-          disabled={runningId !== null}
           onClick={() =>
-            runQuickTest("apk", "apk", "Banking Trojan APK Check", () =>
-              scanApk({
-                file_name: "SBI_Reward_Points.apk",
-                permissions: [
-                  "android.permission.READ_SMS",
-                  "android.permission.BIND_ACCESSIBILITY_SERVICE",
-                  "android.permission.SYSTEM_ALERT_WINDOW",
-                ],
-              })
-            )
+            onQuickTest({
+              tab: "apk",
+              autoRun: true,
+              apkFileName: "SBI_Reward_Points.apk",
+              apkPermissions: [
+                "android.permission.INTERNET",
+                "android.permission.READ_SMS",
+                "android.permission.RECEIVE_SMS",
+                "android.permission.BIND_ACCESSIBILITY_SERVICE",
+                "android.permission.SYSTEM_ALERT_WINDOW",
+                "android.permission.REQUEST_INSTALL_PACKAGES",
+              ],
+            })
           }
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-white/[0.04] border border-[#E2E8F0] dark:border-white/[0.08] hover:border-[#4F46E5] text-[#0F172A] dark:text-[#F8FAFC] text-xs font-medium transition-colors disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-white/[0.04] border border-[#E2E8F0] dark:border-white/[0.08] hover:border-[#4F46E5] text-[#0F172A] dark:text-[#F8FAFC] text-xs font-medium transition-colors"
         >
           <FileCode className="w-3 h-3 text-[#BE123C] dark:text-rose-400" />
           <span>Trojan APK</span>

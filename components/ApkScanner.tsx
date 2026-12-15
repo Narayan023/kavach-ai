@@ -1,15 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { motion } from "framer-motion";
 import { FileCode, ArrowRight, CheckSquare, Square } from "lucide-react";
 import toast from "react-hot-toast";
 import { scanApk, getAxiosErrorMessage } from "@/lib/apiClient";
-import type { ScanResult, ScanStatus } from "@/types/scan";
+import type { ScanResult, ScanStatus, ScannerPrefill } from "@/types/scan";
 
 interface ApkScannerProps {
   onResult: (result: ScanResult) => void;
   initialFileName?: string;
+  prefill?: ScannerPrefill | null;
 }
 
 const COMMON_PERMISSIONS = [
@@ -58,10 +59,47 @@ const PRESETS = [
   },
 ];
 
-export function ApkScanner({ onResult, initialFileName = "SBI_Reward_Points.apk" }: ApkScannerProps) {
+export function ApkScanner({
+  onResult,
+  initialFileName = "SBI_Reward_Points.apk",
+  prefill,
+}: ApkScannerProps) {
   const [fileName, setFileName] = useState(initialFileName);
   const [selectedPerms, setSelectedPerms] = useState<string[]>(PRESETS[0].perms);
   const [status, setStatus] = useState<ScanStatus>("idle");
+  const lastNonceRef = useRef<number | null>(null);
+
+  const executeScan = useCallback(
+    async (name: string, perms: string[]) => {
+      setStatus("scanning");
+      try {
+        const res = await scanApk({
+          file_name: name.trim() || "Unknown.apk",
+          permissions: perms,
+        });
+        onResult(res);
+        setStatus("complete");
+        toast.success("APK permission scan complete");
+      } catch (err) {
+        setStatus("error");
+        toast.error(getAxiosErrorMessage(err));
+      }
+    },
+    [onResult]
+  );
+
+  useEffect(() => {
+    if (prefill && prefill.tab === "apk" && prefill.nonce !== lastNonceRef.current) {
+      lastNonceRef.current = prefill.nonce;
+      const nextName = prefill.apkFileName ?? "SBI_Reward_Points.apk";
+      const nextPerms = prefill.apkPermissions ?? PRESETS[0].perms;
+      setFileName(nextName);
+      setSelectedPerms(nextPerms);
+      if (prefill.autoRun) {
+        void executeScan(nextName, nextPerms);
+      }
+    }
+  }, [prefill, executeScan]);
 
   const togglePermission = (permId: string) => {
     setSelectedPerms((prev) =>
@@ -77,19 +115,7 @@ export function ApkScanner({ onResult, initialFileName = "SBI_Reward_Points.apk"
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    setStatus("scanning");
-    try {
-      const res = await scanApk({
-        file_name: fileName.trim() || "Unknown.apk",
-        permissions: selectedPerms,
-      });
-      onResult(res);
-      setStatus("complete");
-      toast.success("APK permission scan complete");
-    } catch (err) {
-      setStatus("error");
-      toast.error(getAxiosErrorMessage(err));
-    }
+    await executeScan(fileName, selectedPerms);
   };
 
   const isScanning = status === "scanning";

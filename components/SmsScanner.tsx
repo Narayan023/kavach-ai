@@ -1,44 +1,71 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { motion } from "framer-motion";
 import { MessageSquare, ArrowRight, Sparkles } from "lucide-react";
 import toast from "react-hot-toast";
 import { scanSms, getAxiosErrorMessage } from "@/lib/apiClient";
-import type { ScanResult, ScanStatus } from "@/types/scan";
+import type { ScanResult, ScanStatus, ScannerPrefill } from "@/types/scan";
 
 interface SmsScannerProps {
   onResult: (result: ScanResult) => void;
   initialSender?: string;
   initialMessage?: string;
+  prefill?: ScannerPrefill | null;
 }
 
 export function SmsScanner({
   onResult,
   initialSender = "+91 9876543210",
   initialMessage = "",
+  prefill,
 }: SmsScannerProps) {
   const [senderId, setSenderId] = useState(initialSender);
   const [messageText, setMessageText] = useState(initialMessage);
   const [status, setStatus] = useState<ScanStatus>("idle");
+  const lastNonceRef = useRef<number | null>(null);
+
+  const executeScan = useCallback(
+    async (sender: string, msg: string) => {
+      if (!msg.trim()) {
+        toast.error("Please enter SMS or message text to scan.");
+        return;
+      }
+
+      setStatus("scanning");
+      try {
+        const res = await scanSms(sender.trim() || "+91 9876543210", msg.trim());
+        onResult({
+          ...res,
+          message_text: msg.trim(),
+          is_mmi_hijack: msg.includes("*401*"),
+        } as any);
+        setStatus("complete");
+        toast.success("SMS & bot inspection complete");
+      } catch (err) {
+        setStatus("error");
+        toast.error(getAxiosErrorMessage(err));
+      }
+    },
+    [onResult]
+  );
+
+  useEffect(() => {
+    if (prefill && prefill.tab === "sms" && prefill.nonce !== lastNonceRef.current) {
+      lastNonceRef.current = prefill.nonce;
+      const nextSender = prefill.smsSender ?? "+91 9876543210";
+      const nextMsg = prefill.smsMessage ?? "";
+      setSenderId(nextSender);
+      setMessageText(nextMsg);
+      if (prefill.autoRun && nextMsg.trim()) {
+        void executeScan(nextSender, nextMsg);
+      }
+    }
+  }, [prefill, executeScan]);
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!messageText.trim()) {
-      toast.error("Please enter SMS or message text to scan.");
-      return;
-    }
-
-    setStatus("scanning");
-    try {
-      const res = await scanSms(senderId.trim() || "+91 9876543210", messageText.trim());
-      onResult({ ...res, message_text: messageText.trim() } as any);
-      setStatus("complete");
-      toast.success("SMS & bot inspection complete");
-    } catch (err) {
-      setStatus("error");
-      toast.error(getAxiosErrorMessage(err));
-    }
+    await executeScan(senderId, messageText);
   };
 
   const isScanning = status === "scanning";
