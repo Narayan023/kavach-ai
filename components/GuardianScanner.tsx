@@ -17,8 +17,11 @@ import {
   Code2,
   Terminal,
   Sparkles,
+  Clock,
+  Play,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import { useGuardian, type GuardianInterval } from "@/lib/guardianContext";
 import {
   sweepFiles,
   cleanJunk,
@@ -44,6 +47,7 @@ interface GuardianScannerProps {
 }
 
 export function GuardianScanner({ onResult, onBugDispatched }: GuardianScannerProps) {
+  const { intervalOption, setIntervalOption, secondsRemaining, formatCountdown, isDaemonActive } = useGuardian();
   const [activeSubTab, setActiveSubTab] = useState<"file-sweep" | "app-audit" | "bug-ledger">(
     "file-sweep"
   );
@@ -453,8 +457,68 @@ ${bug.patched_code}
     }
   };
 
+  const handleRunFullScanNow = async () => {
+    await runDeviceFileSweep(true);
+    await runAppAudit(true);
+  };
+
   return (
     <div className="space-y-5">
+      {/* Background Scan Schedule & Full Scan Controls */}
+      <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-[#EEF2FF] dark:bg-indigo-500/15 border border-[#C7D2FE] dark:border-indigo-500/30 flex items-center justify-center text-[#4F46E5] dark:text-indigo-400">
+            <Clock className="w-4 h-4" />
+          </div>
+          <div>
+            <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
+              Background Auto-Guardian Schedule
+            </div>
+            <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+              {isDaemonActive ? `Next sweep in ${formatCountdown(secondsRemaining)}` : "Schedule paused"}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
+            {(
+              [
+                { id: "5m", label: "5m" },
+                { id: "1h", label: "1h" },
+                { id: "24h", label: "Daily" },
+              ] as { id: GuardianInterval; label: string }[]
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  setIntervalOption(opt.id);
+                  toast.success(`Auto-Guardian interval set to ${opt.label}`);
+                }}
+                className={`px-2.5 py-1 rounded-md text-xs font-bold transition-colors ${
+                  intervalOption === opt.id
+                    ? "bg-white dark:bg-slate-900 text-[#4F46E5] dark:text-indigo-400 shadow-sm"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleRunFullScanNow}
+            disabled={isScanningFiles || isAuditingApps}
+            className="px-3.5 py-1.5 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50 transition-colors shadow-sm"
+          >
+            <Play className="w-3.5 h-3.5" />
+            <span>{isScanningFiles || isAuditingApps ? "Scanning..." : "Run Full Scan Now"}</span>
+          </button>
+        </div>
+      </div>
+
       {/* Quick Guardian Actions */}
       <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
         <div className="flex items-center justify-between">

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   MessageSquare,
@@ -10,6 +10,8 @@ import {
   PhoneForwarded,
   Play,
   ShieldAlert,
+  ShieldCheck,
+  AlertTriangle,
   Languages,
   Cpu,
   Copy,
@@ -20,9 +22,20 @@ import {
   Shield,
   Plane,
   X,
+  ClipboardPaste,
+  Trash2,
+  RotateCcw,
+  Upload,
+  Mic,
+  MicOff,
+  CheckSquare,
+  Square,
+  Camera,
+  FileAudio,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { scanSms, scanUpi, scanApk, scanCall, getAxiosErrorMessage } from "@/lib/apiClient";
+import { formatFileSize } from "@/lib/validators";
 import { ThreatRing } from "./ThreatRing";
 import { PhoneSimulator } from "./PhoneSimulator";
 import type { ScanResult, ScannerPrefill } from "@/types/scan";
@@ -34,34 +47,17 @@ interface ScamSimulationLabProps {
   onPasteToScanner?: (prefill: Omit<ScannerPrefill, "nonce">) => void;
 }
 
-interface ScenarioConfig {
-  id: SimulationTabId;
-  tabLabel: string;
-  shortTitle: string;
-  severity: "DANGER" | "CRITICAL" | "EMERGENCY";
-  icon: typeof MessageSquare;
-  description: string;
-  copyPayload: string;
-  xaiMetrics: {
-    urgencyScore: number;
-    intentMismatch: number;
-    permissionRisk: number;
-  };
-  englishWarning: string;
-  hindiWarning: string;
-  marathiWarning: string;
-}
-
-const ELECTRICITY_SMS =
+const SAMPLE_ELECTRICITY_SENDER = "+91 9876543210";
+const SAMPLE_ELECTRICITY_SMS =
   "Dear customer, your electricity power will be disconnected tonight at 9:30 PM from BESCOM power office because your previous month bill was not updated. Please immediately contact power officer on +91 9876543210 or install update bill app at http://bescom-bill-update.xyz/app.apk";
 
-const UPI_PAYLOAD =
+const SAMPLE_UPI_PAYLOAD =
   "upi://pay?pa=fraudster99@ybl&pn=Cashback_Reward_Claim&am=4999&cu=INR&tn=Congratulations_Claim_Cashback_Reward";
-
-const UPI_CONTEXT =
+const SAMPLE_UPI_CONTEXT =
   "OLX Buyer: I have sent advance payment of Rs 4999. Please scan QR to receive money into your bank.";
 
-const APK_PERMS = [
+const SAMPLE_APK_NAME = "SBI_Reward_Points.apk";
+const SAMPLE_APK_PERMS = [
   "android.permission.INTERNET",
   "android.permission.READ_SMS",
   "android.permission.RECEIVE_SMS",
@@ -70,97 +66,109 @@ const APK_PERMS = [
   "android.permission.REQUEST_INSTALL_PACKAGES",
 ];
 
-const DIGITAL_ARREST_TRANSCRIPT =
+const APK_PERMISSION_OPTIONS = [
+  { id: "android.permission.READ_SMS", label: "READ_SMS", desc: "Read inbox SMS & OTP codes" },
+  { id: "android.permission.RECEIVE_SMS", label: "RECEIVE_SMS", desc: "Intercept live incoming SMS" },
+  { id: "android.permission.BIND_ACCESSIBILITY_SERVICE", label: "BIND_ACCESSIBILITY_SERVICE", desc: "Keylogger & full UI control" },
+  { id: "android.permission.SYSTEM_ALERT_WINDOW", label: "SYSTEM_ALERT_WINDOW", desc: "Fake login screen overlay" },
+  { id: "android.permission.REQUEST_INSTALL_PACKAGES", label: "REQUEST_INSTALL_PACKAGES", desc: "Silently drop secondary APKs" },
+  { id: "android.permission.RECORD_AUDIO", label: "RECORD_AUDIO", desc: "Microphone eavesdropping" },
+];
+
+const SAMPLE_CALLER_ID = "Inspector Sharma - Mumbai Police Crime Branch";
+const SAMPLE_CALL_TRANSCRIPT =
   "This is Inspector Sharma from Mumbai Police Cyber Cell and CBI headquarters. We have seized an illegal parcel sent via India Post to Taiwan under your Aadhaar card number. Inside the parcel, 500 grams of MDMA narcotics and fake passports were found. A non-bailable arrest warrant has been issued against you by the Supreme Court. You are currently under Digital Arrest. You must stay on this Skype video call and do not disconnect, or police will arrive at your home. You must immediately transfer all your bank balance to the RBI safe verification account for financial audit clearance.";
 
-const MMI_SMS =
+const SAMPLE_MMI_INPUT =
   "Dear customer, your SBI parcel delivery is pending. Dial *401*9820112233# immediately to activate call forwarding to our courier verification officer so your bank KYC is not blocked.";
 
-const SCENARIOS: ScenarioConfig[] = [
+interface ScenarioMeta {
+  id: SimulationTabId;
+  tabLabel: string;
+  shortTitle: string;
+  severity: "DANGER" | "CRITICAL" | "EMERGENCY";
+  icon: typeof MessageSquare;
+  description: string;
+  englishWarning: string;
+  hindiWarning: string;
+  marathiWarning: string;
+}
+
+const SCENARIOS: ScenarioMeta[] = [
   {
     id: "electricity",
     tabLabel: "Electricity Bill SMS",
-    shortTitle: "Fake Power Disconnection & Malicious APK",
+    shortTitle: "Utility Smishing & Malicious APK Inspector",
     severity: "DANGER",
     icon: MessageSquare,
     description:
-      "Unregistered 10-digit consumer number impersonating BESCOM utility office, threatening midnight power disconnection unless an external .apk is installed.",
-    copyPayload: ELECTRICITY_SMS,
-    xaiMetrics: { urgencyScore: 94, intentMismatch: 89, permissionRisk: 76 },
+      "Paste or edit any SMS/WhatsApp message and sender ID to test TRAI DLT header compliance, urgency coercion, and embedded .apk links.",
     englishWarning:
-      "PhishGuard Alert: This is a fake utility disconnection SMS sent from a private 10-digit mobile number. Never click external links or sideload .apk files to pay electricity bills.",
+      "PhishGuard Alert: Utility providers never demand immediate payment or .apk downloads via personal 10-digit mobile numbers.",
     hindiWarning:
-      "PhishGuard चेतावनी: यह बिजली विभाग (BESCOM) का नकली संदेश है। किसी भी अनजान लिंक पर क्लिक न करें और न ही कोई .apk ऐप डाउनलोड करें। बिजली कंपनियां व्यक्तिगत मोबाइल नंबर से कनेक्शन काटने की धमकी नहीं देतीं।",
+      "PhishGuard चेतावनी: बिजली विभाग व्यक्तिगत मोबाइल नंबर से कनेक्शन काटने की धमकी नहीं देता और न ही कोई .apk ऐप डाउनलोड करने को कहता है।",
     marathiWarning:
-      "PhishGuard इशारा: हा वीज विभागाचा (BESCOM) बनावट संदेश आहे. कोणत्याही संशयास्पद लिंकवर क्लिक करू नका किंवा .apk अ‍ॅप डाउनलोड करू नका. वीज मंडळ वैयक्तिक मोबाईल क्रमांकावरून वीज कापण्याची धमकी देत नाही.",
+      "PhishGuard इशारा: वीज मंडळ वैयक्तिक मोबाईल क्रमांकावरून वीज कापण्याची धमकी देत नाही किंवा .apk अ‍ॅप डाउनलोड करण्यास सांगत नाही.",
   },
   {
     id: "upi",
     tabLabel: "Fake UPI Cashback QR",
-    shortTitle: "Reverse-UPI Payment Intent Trap (₹4,999)",
+    shortTitle: "Reverse-UPI Payment Intent & QR Analyzer",
     severity: "CRITICAL",
     icon: QrCode,
     description:
-      "Fraudulent QR payload disguising a ₹4,999 outbound debit intent (upi://pay) as an incoming OLX cashback reward.",
-    copyPayload: UPI_PAYLOAD,
-    xaiMetrics: { urgencyScore: 82, intentMismatch: 98, permissionRisk: 64 },
+      "Upload a QR screenshot or paste any upi://pay link and chat lure to dynamically parse payee address (pa), merchant (pn), and debit amount (am).",
     englishWarning:
-      "PhishGuard Critical Alert: You NEVER need to scan a QR code or enter your UPI PIN to receive money. Approving this intent will debit ₹4,999 from your bank account.",
+      "PhishGuard Critical Alert: You NEVER need to scan a QR code or enter your UPI PIN to receive money.",
     hindiWarning:
-      "PhishGuard चेतावनी: पैसे प्राप्त करने के लिए कभी भी UPI पिन दर्ज करने या QR कोड स्कैन करने की आवश्यकता नहीं होती। यह ₹4,999 आपके खाते से कटने वाला है — तुरंत लेनदेन रद्द करें!",
+      "PhishGuard चेतावनी: पैसे प्राप्त करने के लिए कभी भी UPI पिन दर्ज करने या QR कोड स्कैन करने की आवश्यकता नहीं होती।",
     marathiWarning:
-      "PhishGuard इशारा: पैसे मिळवण्यासाठी कधीही UPI पिन टाकण्याची किंवा QR कोड स्कॅन करण्याची गरज नसते. हा व्यवहार तुमच्या खात्यातून ₹4,999 वजा करेल — त्वरित रद्द करा!",
+      "PhishGuard इशारा: पैसे मिळवण्यासाठी कधीही UPI पिन टाकण्याची किंवा QR कोड स्कॅन करण्याची गरज नसते.",
   },
   {
     id: "apk",
     tabLabel: "OTP-Stealing Banking APK",
-    shortTitle: "Lethal Permission Triad Banking Trojan",
+    shortTitle: "Android APK File & Permission Triad Lab",
     severity: "CRITICAL",
     icon: FileCode,
     description:
-      "Sideloaded banking reward APK requesting READ_SMS, BIND_ACCESSIBILITY_SERVICE, and SYSTEM_ALERT_WINDOW to hijack OTPs and overlay banking screens.",
-    copyPayload: `SBI_Reward_Points.apk | Permissions: ${APK_PERMS.join(", ")}`,
-    xaiMetrics: { urgencyScore: 71, intentMismatch: 92, permissionRisk: 99 },
+      "Upload a .apk file or enter an APK name/URL and toggle Android manifest permissions to evaluate banking trojan and OTP-theft risk.",
     englishWarning:
-      "PhishGuard Malware Alert: SBI_Reward_Points.apk requests lethal banking trojan permissions (READ_SMS + Accessibility + Screen Overlay) to steal OTPs and credentials.",
+      "PhishGuard Malware Alert: Apps combining READ_SMS, Accessibility Services, and Screen Overlay can silently intercept bank OTPs.",
     hindiWarning:
-      "PhishGuard खतरा: यह नकली बैंकिंग ऐप (SBI_Reward_Points.apk) आपके SMS OTP पढ़ने, स्क्रीन रिकॉर्ड करने और बैंक लॉगिन चुराने की अनुमति मांग रहा है। इसे तुरंत अनइंस्टॉल करें।",
+      "PhishGuard खतरा: READ_SMS, Accessibility और Screen Overlay मांगने वाले अनजान .apk ऐप्स आपके बैंक OTP चुरा सकते हैं।",
     marathiWarning:
-      "PhishGuard धोका: हे बनावट बँकिंग अ‍ॅप (SBI_Reward_Points.apk) तुमचे SMS OTP वाचण्याची आणि स्क्रीनवर बनावट लॉगिन दाखवण्याची परवानगी मागत आहे. हे अ‍ॅप त्वरित काढून टाका.",
+      "PhishGuard धोका: READ_SMS, Accessibility आणि Screen Overlay परवानगी मागणारे अनोळखी .apk अ‍ॅप्स तुमचे बँक OTP चोरू शकतात.",
   },
   {
     id: "digital_arrest",
     tabLabel: 'Fake CBI "Digital Arrest"',
-    shortTitle: "Coercive Authority & Aadhaar Video Extortion",
+    shortTitle: "Coercive Vishing & Digital Arrest Detector",
     severity: "EMERGENCY",
     icon: PhoneCall,
     description:
-      "Impersonator posing as Mumbai Police / CBI Cyber Cell claiming narcotics were found in an Aadhaar-linked parcel, demanding Skype confinement and RBI audit transfer.",
-    copyPayload: DIGITAL_ARREST_TRANSCRIPT,
-    xaiMetrics: { urgencyScore: 99, intentMismatch: 96, permissionRisk: 58 },
+      "Paste a suspicious call transcript, speak via microphone, or attach a call screenshot/recording to detect police/CBI/RBI coercion tactics.",
     englishWarning:
-      "PhishGuard Emergency: Indian Police, CBI, or Customs NEVER conduct 'Digital Arrests' or demand money over Skype/WhatsApp video calls. Disconnect immediately and dial 1930.",
+      "PhishGuard Emergency: Indian Police, CBI, or Customs NEVER conduct 'Digital Arrests' or demand money over Skype/WhatsApp video calls.",
     hindiWarning:
-      "PhishGuard आपातकालीन चेतावनी: भारतीय पुलिस, CBI या कस्टम्स कभी भी WhatsApp या Skype वीडियो कॉल पर 'डिजिटल अरेस्ट' नहीं करते और न ही पैसे ट्रांसफर करने को कहते हैं। तुरंत कॉल काटें और 1930 पर कॉल करें!",
+      "PhishGuard आपातकालीन चेतावनी: भारतीय पुलिस, CBI या कस्टम्स कभी भी WhatsApp या Skype वीडियो कॉल पर 'डिजिटल अरेस्ट' नहीं करते। तुरंत 1930 पर कॉल करें।",
     marathiWarning:
-      "PhishGuard तातडीची चेतावणी: भारतीय पोलीस, CBI किंवा कस्टम्स कधीही WhatsApp किंवा Skype व्हिडिओ कॉलवर 'डिजिटल अरेस्ट' करत नाहीत आणि पैशांची मागणी करत नाहीत. ताबडतोब कॉल कट करा आणि 1930 वर संपर्क साधा!",
+      "PhishGuard तातडीची चेतावणी: भारतीय पोलीस, CBI किंवा कस्टम्स कधीही WhatsApp किंवा Skype व्हिडिओ कॉलवर 'डिजिटल अरेस्ट' करत नाहीत. त्वरित 1930 वर कॉल करा.",
   },
   {
     id: "mmi",
     tabLabel: "MMI Hijack & Golden Hour (1930)",
-    shortTitle: "Call-Forwarding *401* Trap & Cyber Recovery",
+    shortTitle: "USSD Call-Forwarding (*401*) & Cyber Recovery",
     severity: "EMERGENCY",
     icon: PhoneForwarded,
     description:
-      "Attacker tricks victim into dialing *401*<attacker># under courier verification pretext, silently diverting all incoming calls and voice OTPs.",
-    copyPayload: MMI_SMS,
-    xaiMetrics: { urgencyScore: 95, intentMismatch: 97, permissionRisk: 91 },
+      "Test any dialer USSD code (*401*, *21*, *61*, *62*, *67*, or safe diagnostic *#06#) for silent voice-OTP forwarding hijacks.",
     englishWarning:
-      "PhishGuard Emergency: Dialing *401* silently forwards your incoming calls and voice OTPs to an attacker. Dial ##002# immediately to reset forwarding and call 1930.",
+      "PhishGuard Emergency: Dialing *401* or *21* forwards your calls and voice OTPs to an attacker. Dial ##002# immediately to reset and call 1930.",
     hindiWarning:
-      "PhishGuard चेतावनी: *401* डायल करने से आपकी सभी इनकमिंग कॉल्स और बैंक OTP हैकर के नंबर पर फॉरवर्ड हो जाते हैं। कॉल फॉरवर्डिंग तुरंत बंद करने के लिए ##002# डायल करें और गोल्डन आवर में 1930 पर कॉल करें।",
+      "PhishGuard चेतावनी: *401* डायल करने से आपकी कॉल्स और OTP फॉरवर्ड हो जाते हैं। बंद करने के लिए ##002# डायल करें और 1930 पर कॉल करें।",
     marathiWarning:
-      "PhishGuard इशारा: *401* डायल केल्यास तुमचे सर्व इनकमिंग कॉल्स आणि बँक OTP फसवणूक करणाऱ्याच्या नंबरवर फॉरवर्ड होतात. कॉल फॉरवर्डिंग बंद करण्यासाठी त्वरित ##002# डायल करा आणि मदतीसाठी 1930 वर कॉल करा.",
+      "PhishGuard इशारा: *401* डायल केल्यास तुमचे कॉल्स आणि OTP फॉरवर्ड होतात. बंद करण्यासाठी ##002# डायल करा आणि 1930 वर कॉल करा.",
   },
 ];
 
@@ -174,7 +182,35 @@ export function ScamSimulationLab({
   const [lang, setLang] = useState<"en" | "hi" | "mr">("en");
   const [copiedTab, setCopiedTab] = useState<SimulationTabId | null>(null);
 
-  // Golden Hour Interactive Recovery Checklist & Modal State
+  // Tab 1 State (SMS)
+  const [smsSender, setSmsSender] = useState(SAMPLE_ELECTRICITY_SENDER);
+  const [smsMessage, setSmsMessage] = useState(SAMPLE_ELECTRICITY_SMS);
+
+  // Tab 2 State (UPI + QR Upload)
+  const [upiString, setUpiString] = useState(SAMPLE_UPI_PAYLOAD);
+  const [upiContext, setUpiContext] = useState(SAMPLE_UPI_CONTEXT);
+  const [upiQrPreview, setUpiQrPreview] = useState<string | null>(null);
+  const [upiQrName, setUpiQrName] = useState<string | null>(null);
+  const qrInputRef = useRef<HTMLInputElement>(null);
+  const qrCameraInputRef = useRef<HTMLInputElement>(null);
+
+  // Tab 3 State (APK File Upload + Permissions)
+  const [apkName, setApkName] = useState(SAMPLE_APK_NAME);
+  const [apkFileSize, setApkFileSize] = useState<number | null>(null);
+  const [apkPerms, setApkPerms] = useState<string[]>(SAMPLE_APK_PERMS);
+  const apkInputRef = useRef<HTMLInputElement>(null);
+
+  // Tab 4 State (Call Transcript + Mic + Evidence)
+  const [callCallerId, setCallCallerId] = useState(SAMPLE_CALLER_ID);
+  const [callTranscript, setCallTranscript] = useState(SAMPLE_CALL_TRANSCRIPT);
+  const [callEvidenceName, setCallEvidenceName] = useState<string | null>(null);
+  const [callEvidenceSize, setCallEvidenceSize] = useState<number | null>(null);
+  const [isListening, setIsListening] = useState(false);
+  const recognitionRef = useRef<any>(null);
+  const callFileInputRef = useRef<HTMLInputElement>(null);
+
+  // Tab 5 State (MMI USSD + Golden Hour)
+  const [mmiInput, setMmiInput] = useState(SAMPLE_MMI_INPUT);
   const [recoverySteps, setRecoverySteps] = useState<Record<string, boolean>>({
     resetForwarding: false,
     call1930: false,
@@ -188,67 +224,238 @@ export function ScamSimulationLab({
     stepKey: string;
   } | null>(null);
 
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const SpeechRecognition =
+        (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      if (SpeechRecognition) {
+        const recognition = new SpeechRecognition();
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.lang = "en-IN";
+        recognition.onresult = (event: any) => {
+          let current = "";
+          for (let i = 0; i < event.results.length; i++) {
+            current += event.results[i][0].transcript + " ";
+          }
+          if (current.trim()) setCallTranscript(current.trim());
+        };
+        recognition.onerror = () => {
+          setIsListening(false);
+          toast.error("Microphone capture stopped.");
+        };
+        recognition.onend = () => setIsListening(false);
+        recognitionRef.current = recognition;
+      }
+    }
+  }, []);
+
   const scenario = SCENARIOS.find((s) => s.id === activeTab) ?? SCENARIOS[0];
   const currentResult = resultsByTab[activeTab] ?? null;
 
+  const getActivePayloadText = (): string => {
+    if (activeTab === "electricity") return smsMessage;
+    if (activeTab === "upi") return upiString;
+    if (activeTab === "apk") return `${apkName} | Permissions: ${apkPerms.join(", ")}`;
+    if (activeTab === "digital_arrest") return callTranscript;
+    return mmiInput;
+  };
+
+  const handlePasteFromClipboard = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!text.trim()) {
+        toast.error("Clipboard is empty.");
+        return;
+      }
+      if (activeTab === "electricity") setSmsMessage(text);
+      else if (activeTab === "upi") setUpiString(text);
+      else if (activeTab === "apk") setApkName(text.trim());
+      else if (activeTab === "digital_arrest") setCallTranscript(text);
+      else setMmiInput(text);
+      toast.success("Pasted from clipboard");
+    } catch {
+      toast.error("Clipboard access denied—use Ctrl+V directly inside the input field.");
+    }
+  };
+
+  const handleClearTab = () => {
+    if (activeTab === "electricity") {
+      setSmsSender("");
+      setSmsMessage("");
+    } else if (activeTab === "upi") {
+      setUpiString("");
+      setUpiContext("");
+      setUpiQrPreview(null);
+      setUpiQrName(null);
+    } else if (activeTab === "apk") {
+      setApkName("");
+      setApkFileSize(null);
+      setApkPerms([]);
+    } else if (activeTab === "digital_arrest") {
+      setCallCallerId("");
+      setCallTranscript("");
+      setCallEvidenceName(null);
+      setCallEvidenceSize(null);
+    } else {
+      setMmiInput("");
+    }
+    setResultsByTab((prev) => {
+      const copy = { ...prev };
+      delete copy[activeTab];
+      return copy;
+    });
+    toast("Cleared current tab inputs");
+  };
+
+  const handleLoadSample = () => {
+    if (activeTab === "electricity") {
+      setSmsSender(SAMPLE_ELECTRICITY_SENDER);
+      setSmsMessage(SAMPLE_ELECTRICITY_SMS);
+    } else if (activeTab === "upi") {
+      setUpiString(SAMPLE_UPI_PAYLOAD);
+      setUpiContext(SAMPLE_UPI_CONTEXT);
+    } else if (activeTab === "apk") {
+      setApkName(SAMPLE_APK_NAME);
+      setApkFileSize(null);
+      setApkPerms(SAMPLE_APK_PERMS);
+    } else if (activeTab === "digital_arrest") {
+      setCallCallerId(SAMPLE_CALLER_ID);
+      setCallTranscript(SAMPLE_CALL_TRANSCRIPT);
+    } else {
+      setMmiInput(SAMPLE_MMI_INPUT);
+    }
+    toast.success(`Loaded ${scenario.tabLabel} sample payload`);
+  };
+
+  const handleQrFileSelected = async (file: File | undefined) => {
+    if (!file) return;
+    setUpiQrName(file.name);
+
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = reader.result as string;
+      setUpiQrPreview(dataUrl);
+
+      if (typeof window !== "undefined" && "BarcodeDetector" in window) {
+        try {
+          const img = new Image();
+          img.src = dataUrl;
+          await new Promise((res) => (img.onload = res));
+          const detector = new (window as any).BarcodeDetector({ formats: ["qr_code"] });
+          const codes = await detector.detect(img);
+          if (codes && codes.length > 0 && codes[0].rawValue) {
+            setUpiString(codes[0].rawValue);
+            toast.success("Decoded QR payload into UPI URI field");
+            return;
+          }
+        } catch {
+          // Fallback to server/image scan
+        }
+      }
+      toast.success(`Loaded QR image: ${file.name}`);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleApkFileSelected = (file: File | undefined) => {
+    if (!file) return;
+    setApkName(file.name);
+    setApkFileSize(file.size);
+    toast.success(`Loaded APK package: ${file.name} (${formatFileSize(file.size)})`);
+  };
+
+  const handleCallEvidenceSelected = (file: File | undefined) => {
+    if (!file) return;
+    setCallEvidenceName(file.name);
+    setCallEvidenceSize(file.size);
+    toast.success(`Attached call evidence: ${file.name}`);
+  };
+
+  const toggleListening = () => {
+    if (!recognitionRef.current) {
+      toast.error("SpeechRecognition is not supported in this browser. Type or paste transcript.");
+      return;
+    }
+    if (isListening) {
+      recognitionRef.current.stop();
+      setIsListening(false);
+    } else {
+      try {
+        recognitionRef.current.start();
+        setIsListening(true);
+        toast.success("Listening via microphone...");
+      } catch {
+        setIsListening(false);
+      }
+    }
+  };
+
   const runInterceptionTest = async () => {
+    if (activeTab === "electricity" && !smsMessage.trim()) {
+      toast.error("Please enter an SMS message to test.");
+      return;
+    }
+    if (activeTab === "upi" && !upiString.trim() && !upiQrPreview) {
+      toast.error("Please enter a UPI URI or upload a QR image.");
+      return;
+    }
+    if (activeTab === "apk" && !apkName.trim()) {
+      toast.error("Please enter an APK name/URL or upload a .apk file.");
+      return;
+    }
+    if (activeTab === "digital_arrest" && !callTranscript.trim()) {
+      toast.error("Please enter a call transcript to test.");
+      return;
+    }
+    if (activeTab === "mmi" && !mmiInput.trim()) {
+      toast.error("Please enter a USSD/MMI code or message to test.");
+      return;
+    }
+
     setIsRunning(true);
-    toast.loading(`Running interception test: ${scenario.tabLabel}...`, { id: "sim-lab-toast" });
+    toast.loading(`Analyzing ${scenario.tabLabel}...`, { id: "sim-lab-toast" });
 
     try {
       let res: ScanResult;
 
       if (activeTab === "electricity") {
-        const smsRes = await scanSms("+91 9876543210", ELECTRICITY_SMS);
-        res = { ...smsRes, message_text: ELECTRICITY_SMS } as any;
+        const smsRes = await scanSms(smsSender.trim() || "+91 9876543210", smsMessage.trim());
+        res = { ...smsRes, message_text: smsMessage.trim() } as any;
       } else if (activeTab === "upi") {
         res = await scanUpi({
-          upi_string: UPI_PAYLOAD,
-          surrounding_text: UPI_CONTEXT,
+          upi_string: upiString.trim(),
+          qr_image_base64: upiQrPreview || undefined,
+          surrounding_text: upiContext.trim() || undefined,
         });
       } else if (activeTab === "apk") {
         res = await scanApk({
-          file_name: "SBI_Reward_Points.apk",
-          permissions: APK_PERMS,
+          file_name: apkName.trim() || "Unknown.apk",
+          permissions: apkPerms,
+          file_size_bytes: apkFileSize || undefined,
         });
       } else if (activeTab === "digital_arrest") {
         const callRes = await scanCall({
-          caller_claimed_id: "Inspector Sharma - Mumbai Police Crime Branch",
-          transcript: DIGITAL_ARREST_TRANSCRIPT,
+          caller_claimed_id: callCallerId.trim() || "Unknown Caller",
+          transcript: callTranscript.trim(),
         });
         res = {
           ...callRes,
-          caller_claimed_id: "Inspector Sharma - Mumbai Police Crime Branch",
+          caller_claimed_id: callCallerId.trim() || "Unknown Caller",
         } as any;
       } else {
-        const mmiRes = await scanSms("+91 9820112233", MMI_SMS);
+        const mmiRes = await scanSms("Device Dialer / SMS", mmiInput.trim());
+        const isForwardCode = /\*(?:401|21|61|62|67)\*[0-9+*#]+/i.test(mmiInput);
         res = {
           ...mmiRes,
-          riskScore: Math.max(mmiRes.riskScore, 96),
-          threatLevel: "blocked",
-          is_mmi_hijack: true,
-          message_text: MMI_SMS,
-          detected_triggers: [
-            "MMI USSD Call-Forwarding (*401*)",
-            ...(mmiRes.detected_triggers || []),
-          ],
-          xai_breakdown: [
-            {
-              name: "MMI Call-Forwarding Code (*401*)",
-              impact: 60,
-              description: "Unconditional call diversion code intercepts banking voice OTPs.",
-            },
-            ...(mmiRes.xai_breakdown || []),
-          ],
-          recommended_action: "DIAL ##002# TO RESET & CALL 1930",
+          is_mmi_hijack: isForwardCode,
+          message_text: mmiInput.trim(),
         } as any;
       }
 
       setResultsByTab((prev) => ({ ...prev, [activeTab]: res }));
       onResultRecorded?.(res);
-      toast.success(`Threat intercepted & neutralized (${res.riskScore}/100)`, {
-        id: "sim-lab-toast",
-      });
+      toast.success(`Analysis complete (${res.riskScore}/100)`, { id: "sim-lab-toast" });
     } catch (err) {
       toast.error(getAxiosErrorMessage(err), { id: "sim-lab-toast" });
     } finally {
@@ -257,13 +464,18 @@ export function ScamSimulationLab({
   };
 
   const handleCopyPayload = async () => {
+    const text = getActivePayloadText();
+    if (!text.trim()) {
+      toast.error("Nothing to copy.");
+      return;
+    }
     try {
-      await navigator.clipboard.writeText(scenario.copyPayload);
+      await navigator.clipboard.writeText(text);
       setCopiedTab(activeTab);
-      toast.success("Attack payload copied to clipboard");
+      toast.success("Payload copied to clipboard");
       setTimeout(() => setCopiedTab(null), 2000);
     } catch {
-      toast.error("Unable to access clipboard in this browser context.");
+      toast.error("Unable to access clipboard.");
     }
   };
 
@@ -274,36 +486,36 @@ export function ScamSimulationLab({
       onPasteToScanner({
         tab: "sms",
         autoRun: true,
-        smsSender: "+91 9876543210",
-        smsMessage: ELECTRICITY_SMS,
+        smsSender: smsSender || SAMPLE_ELECTRICITY_SENDER,
+        smsMessage: smsMessage || SAMPLE_ELECTRICITY_SMS,
       });
     } else if (activeTab === "upi") {
       onPasteToScanner({
         tab: "upi",
         autoRun: true,
-        upiString: UPI_PAYLOAD,
-        upiSurroundingText: UPI_CONTEXT,
+        upiString: upiString || SAMPLE_UPI_PAYLOAD,
+        upiSurroundingText: upiContext || SAMPLE_UPI_CONTEXT,
       });
     } else if (activeTab === "apk") {
       onPasteToScanner({
         tab: "apk",
         autoRun: true,
-        apkFileName: "SBI_Reward_Points.apk",
-        apkPermissions: APK_PERMS,
+        apkFileName: apkName || SAMPLE_APK_NAME,
+        apkPermissions: apkPerms,
       });
     } else if (activeTab === "digital_arrest") {
       onPasteToScanner({
         tab: "call",
         autoRun: true,
-        callCallerId: "Inspector Sharma - Mumbai Police Crime Branch",
-        callTranscript: DIGITAL_ARREST_TRANSCRIPT,
+        callCallerId: callCallerId || SAMPLE_CALLER_ID,
+        callTranscript: callTranscript || SAMPLE_CALL_TRANSCRIPT,
       });
     } else {
       onPasteToScanner({
         tab: "sms",
         autoRun: true,
-        smsSender: "+91 9820112233",
-        smsMessage: MMI_SMS,
+        smsSender: "Device Dialer / SMS",
+        smsMessage: mmiInput || SAMPLE_MMI_INPUT,
       });
     }
   };
@@ -326,6 +538,35 @@ export function ScamSimulationLab({
 
   const riskScore = currentResult?.riskScore ?? 0;
   const isEvaluated = Boolean(currentResult);
+  const isSafe = Boolean(currentResult && currentResult.threatLevel === "safe" && riskScore < 35);
+  const isWarning = Boolean(
+    currentResult &&
+      !isSafe &&
+      (currentResult.threatLevel === "warning" ||
+        currentResult.threatLevel === "suspicious" ||
+        riskScore < 70)
+  );
+
+  // Dynamic XAI bars derived from evaluated result
+  const urgencyMetric = !isEvaluated
+    ? 0
+    : currentResult?.type === "sms"
+    ? currentResult.urgency_score ?? riskScore
+    : isSafe
+    ? 12
+    : Math.min(99, Math.round(riskScore * 0.96));
+  const intentMetric = !isEvaluated
+    ? 0
+    : isSafe
+    ? 8
+    : Math.min(99, Math.round(riskScore * 1.02));
+  const permMetric = !isEvaluated
+    ? 0
+    : currentResult?.type === "apk"
+    ? Math.min(99, Math.max(15, apkPerms.length * 16))
+    : isSafe
+    ? 10
+    : Math.min(95, Math.round(riskScore * 0.85));
 
   return (
     <div className="space-y-6">
@@ -335,7 +576,7 @@ export function ScamSimulationLab({
           {SCENARIOS.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
-            const hasResult = Boolean(resultsByTab[tab.id]);
+            const tabRes = resultsByTab[tab.id];
             return (
               <button
                 key={tab.id}
@@ -359,7 +600,7 @@ export function ScamSimulationLab({
                       isActive ? "text-indigo-100" : "text-[#64748B] dark:text-[#94A3B8]"
                     }`}
                   >
-                    {hasResult ? "Intercepted" : tab.severity}
+                    {tabRes ? `${tabRes.riskScore}/100` : tab.severity}
                   </div>
                 </div>
               </button>
@@ -378,11 +619,11 @@ export function ScamSimulationLab({
           transition={{ duration: 0.18 }}
           className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start"
         >
-          {/* Left Column (7 cols): Attack Payload & Explainable AI Analysis */}
+          {/* Left Column (7 cols): Interactive Attack Payload Workspace & XAI Analysis */}
           <div className="xl:col-span-7 space-y-5">
-            {/* Attack Payload Card */}
             <div className="enterprise-card p-6 space-y-5">
-              <div className="flex flex-col gap-4 pb-4 border-b border-[#E2E8F0] dark:border-white/[0.08]">
+              {/* Header + Run Interception Test */}
+              <div className="flex flex-col gap-3.5 pb-4 border-b border-[#E2E8F0] dark:border-white/[0.08]">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2 mb-1">
@@ -390,7 +631,7 @@ export function ScamSimulationLab({
                         {scenario.severity} VECTOR
                       </span>
                       <span className="text-xs font-mono text-[#64748B] dark:text-[#94A3B8]">
-                        Scenario #{SCENARIOS.findIndex((s) => s.id === activeTab) + 1}
+                        Interactive Lab #{SCENARIOS.findIndex((s) => s.id === activeTab) + 1}
                       </span>
                     </div>
                     <h2 className="text-lg font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
@@ -411,7 +652,7 @@ export function ScamSimulationLab({
                           transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
                           className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full"
                         />
-                        <span>Intercepting...</span>
+                        <span>Analyzing...</span>
                       </>
                     ) : (
                       <>
@@ -422,26 +663,53 @@ export function ScamSimulationLab({
                   </button>
                 </div>
 
-                {/* Action Bar: Copy Payload & Test in Threat Scanner */}
+                {/* Interactive Toolbar: Paste from Clipboard, Clear, Load Sample, Copy Payload, Test in Scanner */}
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
+                    onClick={handlePasteFromClipboard}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-white/[0.04] hover:border-[#4F46E5] text-[#0F172A] dark:text-[#F8FAFC] text-xs font-semibold transition-colors"
+                  >
+                    <ClipboardPaste className="w-3.5 h-3.5 text-[#4F46E5] dark:text-indigo-400" />
+                    <span>Paste from Clipboard</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleClearTab}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-white/[0.04] hover:border-[#BE123C] text-[#475569] dark:text-[#94A3B8] hover:text-[#BE123C] text-xs font-semibold transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Clear</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleLoadSample}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-white/[0.04] hover:border-[#4F46E5] text-[#475569] dark:text-[#94A3B8] hover:text-[#4F46E5] dark:hover:text-indigo-300 text-xs font-semibold transition-colors"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 text-[#B45309] dark:text-amber-400" />
+                    <span>Load Sample</span>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={handleCopyPayload}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-white/[0.04] hover:border-[#4F46E5] text-[#0F172A] dark:text-[#F8FAFC] text-xs font-semibold transition-colors"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-white/[0.04] hover:border-[#4F46E5] text-[#475569] dark:text-[#94A3B8] text-xs font-semibold transition-colors"
                   >
                     {copiedTab === activeTab ? (
                       <Check className="w-3.5 h-3.5 text-[#047857] dark:text-emerald-400" />
                     ) : (
-                      <Copy className="w-3.5 h-3.5 text-[#64748B] dark:text-[#94A3B8]" />
+                      <Copy className="w-3.5 h-3.5" />
                     )}
-                    <span>{copiedTab === activeTab ? "Payload Copied" : "Copy Payload"}</span>
+                    <span>{copiedTab === activeTab ? "Copied" : "Copy Payload"}</span>
                   </button>
 
                   {onPasteToScanner && (
                     <button
                       type="button"
                       onClick={handlePasteToScanner}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-500/30 bg-[#EEF2FF] dark:bg-[#4F46E5]/15 hover:bg-indigo-100/80 dark:hover:bg-[#4F46E5]/25 text-[#4F46E5] dark:text-indigo-300 text-xs font-bold transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-500/30 bg-[#EEF2FF] dark:bg-[#4F46E5]/15 hover:bg-indigo-100/80 dark:hover:bg-[#4F46E5]/25 text-[#4F46E5] dark:text-indigo-300 text-xs font-bold transition-colors ml-auto"
                     >
                       <span>Test in Threat Scanner</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
@@ -454,120 +722,330 @@ export function ScamSimulationLab({
                 {scenario.description}
               </p>
 
-              {/* Realistic Attack Payload Preview by Scenario */}
+              {/* TAB 1: Editable SMS / Smishing Inputs */}
               {activeTab === "electricity" && (
-                <div className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-white/[0.03] border border-[#E2E8F0] dark:border-white/[0.08] space-y-2.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-mono font-bold text-[#0F172A] dark:text-[#F8FAFC]">
-                      Sender: +91 9876543210
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-[#FFFBEB] dark:bg-amber-500/15 text-[#B45309] dark:text-amber-300 border border-[#FDE68A] dark:border-amber-500/25 text-[10px] font-mono font-semibold">
-                      Non-DLT Consumer Mobile
-                    </span>
+                <div className="space-y-3.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-[#475569] dark:text-[#94A3B8] uppercase tracking-wider block mb-1.5">
+                      Sender ID / Phone Number
+                    </label>
+                    <input
+                      type="text"
+                      value={smsSender}
+                      onChange={(e) => setSmsSender(e.target.value)}
+                      placeholder="e.g. +91 9876543210 or AD-BESCOM"
+                      className="w-full bg-[#F8FAFC] dark:bg-[#0B0F19]/60 border border-[#E2E8F0] dark:border-white/[0.08] rounded-xl px-4 py-2.5 text-sm text-[#0F172A] dark:text-[#F8FAFC] font-mono placeholder:text-slate-400 focus:outline-none focus:border-[#4F46E5] focus:bg-[#FFFFFF] dark:focus:bg-[#0B0F19]"
+                    />
                   </div>
-                  <div className="p-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#0B0F19]/60 border border-[#E2E8F0] dark:border-white/[0.08] text-xs text-[#475569] dark:text-[#94A3B8] leading-relaxed">
-                    &ldquo;Dear customer, your electricity power will be disconnected tonight at 9:30 PM from BESCOM power office because your previous month bill was not updated. Please immediately contact power officer on +91 9876543210 or install update bill app at{" "}
-                    <span className="font-mono text-[#BE123C] dark:text-rose-400 underline">
-                      http://bescom-bill-update.xyz/app.apk
-                    </span>
-                    &rdquo;
+                  <div>
+                    <label className="text-[11px] font-bold text-[#475569] dark:text-[#94A3B8] uppercase tracking-wider block mb-1.5">
+                      SMS Message Content (Editable — Type or Paste Any SMS)
+                    </label>
+                    <textarea
+                      rows={4}
+                      value={smsMessage}
+                      onChange={(e) => setSmsMessage(e.target.value)}
+                      placeholder="Paste any suspicious SMS or WhatsApp message here..."
+                      className="w-full bg-[#F8FAFC] dark:bg-[#0B0F19]/60 border border-[#E2E8F0] dark:border-white/[0.08] rounded-xl p-3.5 text-xs sm:text-sm text-[#0F172A] dark:text-[#F8FAFC] placeholder:text-slate-400 focus:outline-none focus:border-[#4F46E5] focus:bg-[#FFFFFF] dark:focus:bg-[#0B0F19] resize-y"
+                    />
                   </div>
                 </div>
               )}
 
+              {/* TAB 2: Upload QR Image / Scan QR + Editable UPI URI & Chat Lure */}
               {activeTab === "upi" && (
-                <div className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-white/[0.03] border border-[#E2E8F0] dark:border-white/[0.08] grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
-                  <div className="flex flex-col items-center justify-center p-4 rounded-xl bg-[#FFFFFF] dark:bg-[#0B0F19]/60 border border-[#E2E8F0] dark:border-white/[0.08]">
-                    <QrCode className="w-16 h-16 text-[#0F172A] dark:text-[#F8FAFC]" strokeWidth={1.5} />
-                    <span className="text-[10px] font-mono text-[#BE123C] dark:text-rose-400 font-bold mt-2">
-                      PAY INTENT • ₹4,999
-                    </span>
-                  </div>
-                  <div className="sm:col-span-2 space-y-2 text-xs">
-                    <div className="font-bold text-[#0F172A] dark:text-[#F8FAFC]">
-                      Decoded QR Intent Payload
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-stretch">
+                    {/* QR Image Upload Dropzone */}
+                    <div
+                      onClick={() => qrInputRef.current?.click()}
+                      className="sm:col-span-5 border-2 border-dashed border-[#CBD5E1] dark:border-white/[0.14] hover:border-[#4F46E5] rounded-xl p-3 text-center cursor-pointer bg-[#F8FAFC] dark:bg-white/[0.02] hover:bg-[#EEF2FF]/40 flex flex-col items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <input
+                        ref={qrInputRef}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => handleQrFileSelected(e.target.files?.[0])}
+                      />
+                      <input
+                        ref={qrCameraInputRef}
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        className="hidden"
+                        onChange={(e) => handleQrFileSelected(e.target.files?.[0])}
+                      />
+                      {upiQrPreview ? (
+                        <>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={upiQrPreview}
+                            alt="Uploaded QR"
+                            className="w-20 h-20 object-contain rounded-lg border border-[#E2E8F0] dark:border-white/[0.08] bg-white"
+                          />
+                          <span className="text-[10px] font-mono text-[#4F46E5] dark:text-indigo-300 truncate max-w-full">
+                            {upiQrName}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <QrCode className="w-8 h-8 text-[#4F46E5] dark:text-indigo-400" />
+                          <span className="text-xs font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+                            Upload QR Image
+                          </span>
+                          <span className="text-[10px] text-[#64748B] dark:text-[#94A3B8]">
+                            Auto-decodes QR via BarcodeDetector
+                          </span>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          qrCameraInputRef.current?.click();
+                        }}
+                        className="mt-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#FFFFFF] dark:bg-[#131A2A] border border-[#E2E8F0] dark:border-white/[0.08] text-[10px] font-semibold text-[#475569] dark:text-[#94A3B8] hover:border-[#4F46E5]"
+                      >
+                        <Camera className="w-3 h-3" />
+                        <span>Camera Scan</span>
+                      </button>
                     </div>
-                    <div className="p-2.5 rounded-lg bg-[#FFFFFF] dark:bg-[#0B0F19]/60 border border-[#E2E8F0] dark:border-white/[0.08] font-mono text-[11px] text-[#475569] dark:text-[#94A3B8] break-all">
-                      {UPI_PAYLOAD}
-                    </div>
-                    <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                      Scammer lure: &ldquo;{UPI_CONTEXT}&rdquo;
-                    </p>
-                  </div>
-                </div>
-              )}
 
-              {activeTab === "apk" && (
-                <div className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-white/[0.03] border border-[#E2E8F0] dark:border-white/[0.08] space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-lg bg-[#FFF1F2] dark:bg-rose-500/15 border border-[#FECDD3] dark:border-rose-500/25 flex items-center justify-center text-[#BE123C] dark:text-rose-400">
-                        <FileCode className="w-4 h-4" />
+                    {/* Editable URI & Lure Context */}
+                    <div className="sm:col-span-7 space-y-3">
+                      <div>
+                        <label className="text-[11px] font-bold text-[#475569] dark:text-[#94A3B8] uppercase tracking-wider block mb-1">
+                          UPI URI / Payment Link
+                        </label>
+                        <input
+                          type="text"
+                          value={upiString}
+                          onChange={(e) => setUpiString(e.target.value)}
+                          placeholder="upi://pay?pa=merchant@ybl&pn=Name&am=500&cu=INR"
+                          className="w-full bg-[#F8FAFC] dark:bg-[#0B0F19]/60 border border-[#E2E8F0] dark:border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs text-[#0F172A] dark:text-[#F8FAFC] font-mono placeholder:text-slate-400 focus:outline-none focus:border-[#4F46E5] focus:bg-[#FFFFFF] dark:focus:bg-[#0B0F19]"
+                        />
                       </div>
                       <div>
-                        <div className="text-xs font-mono font-bold text-[#0F172A] dark:text-[#F8FAFC]">
-                          SBI_Reward_Points.apk
-                        </div>
-                        <div className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-                          Requested Android Manifest Permissions
-                        </div>
+                        <label className="text-[11px] font-bold text-[#475569] dark:text-[#94A3B8] uppercase tracking-wider block mb-1">
+                          Chat / Lure Context
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={upiContext}
+                          onChange={(e) => setUpiContext(e.target.value)}
+                          placeholder="What did the sender promise? e.g. 'Scan to receive cashback'"
+                          className="w-full bg-[#F8FAFC] dark:bg-[#0B0F19]/60 border border-[#E2E8F0] dark:border-white/[0.08] rounded-xl p-3 text-xs text-[#0F172A] dark:text-[#F8FAFC] placeholder:text-slate-400 focus:outline-none focus:border-[#4F46E5] focus:bg-[#FFFFFF] dark:focus:bg-[#0B0F19] resize-none"
+                        />
                       </div>
                     </div>
-                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[#FFF1F2] dark:bg-rose-500/15 text-[#BE123C] dark:text-rose-300 border border-[#FECDD3] dark:border-rose-500/25">
-                      TROJAN SIGNATURE
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-mono">
-                    {APK_PERMS.map((perm) => (
-                      <div
-                        key={perm}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#FFFFFF] dark:bg-[#0B0F19]/60 border border-[#FECDD3] dark:border-rose-500/25 text-[#BE123C] dark:text-rose-300 truncate"
-                      >
-                        • {perm}
-                      </div>
-                    ))}
                   </div>
                 </div>
               )}
 
+              {/* TAB 3: Upload .apk + Editable APK Name/URL + Permission Checkboxes */}
+              {activeTab === "apk" && (
+                <div className="space-y-4">
+                  <div
+                    onClick={() => apkInputRef.current?.click()}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      handleApkFileSelected(e.dataTransfer.files?.[0]);
+                    }}
+                    className="border-2 border-dashed border-[#CBD5E1] dark:border-white/[0.14] hover:border-[#4F46E5] rounded-xl p-4 text-center cursor-pointer bg-[#F8FAFC] dark:bg-white/[0.02] hover:bg-[#EEF2FF]/40 transition-colors flex flex-col items-center justify-center gap-1"
+                  >
+                    <input
+                      ref={apkInputRef}
+                      type="file"
+                      accept=".apk,.zip,application/vnd.android.package-archive"
+                      className="hidden"
+                      onChange={(e) => handleApkFileSelected(e.target.files?.[0])}
+                    />
+                    <Upload className="w-5 h-5 text-[#4F46E5] dark:text-indigo-400" />
+                    <span className="text-xs font-bold text-[#0F172A] dark:text-[#F8FAFC]">
+                      {apkFileSize
+                        ? `Uploaded: ${apkName} (${formatFileSize(apkFileSize)})`
+                        : "Drag & drop an .apk file, or click to upload"}
+                    </span>
+                    <span className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                      Accepts .apk / .zip packages or test custom permissions below
+                    </span>
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-bold text-[#475569] dark:text-[#94A3B8] uppercase tracking-wider block mb-1.5">
+                      APK Package Name / Download URL
+                    </label>
+                    <input
+                      type="text"
+                      value={apkName}
+                      onChange={(e) => setApkName(e.target.value)}
+                      placeholder="e.g. SBI_Reward_Points.apk or https://..."
+                      className="w-full bg-[#F8FAFC] dark:bg-[#0B0F19]/60 border border-[#E2E8F0] dark:border-white/[0.08] rounded-xl px-4 py-2.5 text-sm text-[#0F172A] dark:text-[#F8FAFC] font-mono placeholder:text-slate-400 focus:outline-none focus:border-[#4F46E5] focus:bg-[#FFFFFF] dark:focus:bg-[#0B0F19]"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="text-[11px] font-bold text-[#475569] dark:text-[#94A3B8] uppercase tracking-wider">
+                        Interactive Manifest Permissions ({apkPerms.length} Selected)
+                      </label>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {APK_PERMISSION_OPTIONS.map((perm) => {
+                        const checked = apkPerms.includes(perm.id);
+                        return (
+                          <button
+                            key={perm.id}
+                            type="button"
+                            onClick={() =>
+                              setApkPerms((prev) =>
+                                prev.includes(perm.id)
+                                  ? prev.filter((p) => p !== perm.id)
+                                  : [...prev, perm.id]
+                              )
+                            }
+                            className={`p-2 rounded-lg border text-left flex items-start gap-2 transition-colors ${
+                              checked
+                                ? "bg-[#FFF1F2] dark:bg-rose-500/15 border-[#FECDD3] dark:border-rose-500/30 text-[#0F172A] dark:text-[#F8FAFC]"
+                                : "bg-[#FFFFFF] dark:bg-[#131A2A] border-[#E2E8F0] dark:border-white/[0.08] text-[#64748B] dark:text-[#94A3B8]"
+                            }`}
+                          >
+                            {checked ? (
+                              <CheckSquare className="w-4 h-4 text-[#BE123C] dark:text-rose-400 shrink-0 mt-0.5" />
+                            ) : (
+                              <Square className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                            )}
+                            <div className="min-w-0">
+                              <div className="text-xs font-mono font-bold truncate">{perm.label}</div>
+                              <div className="text-[10px] text-[#64748B] dark:text-[#94A3B8] leading-tight">
+                                {perm.desc}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 4: Editable Caller ID + Call Transcript + Mic + Evidence Upload */}
               {activeTab === "digital_arrest" && (
-                <div className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-white/[0.03] border border-[#E2E8F0] dark:border-white/[0.08] space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <PhoneCall className="w-4 h-4 text-[#BE123C] dark:text-rose-400" />
-                      <span className="text-xs font-bold text-[#0F172A] dark:text-[#F8FAFC]">
-                        Caller: Inspector Sharma — Mumbai Police / CBI Cyber Cell
-                      </span>
-                    </div>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#FFF1F2] dark:bg-rose-500/15 text-[#BE123C] dark:text-rose-300 border border-[#FECDD3] dark:border-rose-500/25 font-bold">
-                      SKYPE VISHING
-                    </span>
+                <div className="space-y-3.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-[#475569] dark:text-[#94A3B8] uppercase tracking-wider block mb-1.5">
+                      Caller Number / Claimed Agency
+                    </label>
+                    <input
+                      type="text"
+                      value={callCallerId}
+                      onChange={(e) => setCallCallerId(e.target.value)}
+                      placeholder="e.g. Inspector Sharma - CBI Cyber Cell or +91 ..."
+                      className="w-full bg-[#F8FAFC] dark:bg-[#0B0F19]/60 border border-[#E2E8F0] dark:border-white/[0.08] rounded-xl px-4 py-2.5 text-sm text-[#0F172A] dark:text-[#F8FAFC] font-mono placeholder:text-slate-400 focus:outline-none focus:border-[#4F46E5] focus:bg-[#FFFFFF] dark:focus:bg-[#0B0F19]"
+                    />
                   </div>
-                  <div className="p-3.5 rounded-xl bg-[#FFFFFF] dark:bg-[#0B0F19]/60 border border-[#E2E8F0] dark:border-white/[0.08] text-xs text-[#475569] dark:text-[#94A3B8] leading-relaxed">
-                    &ldquo;{DIGITAL_ARREST_TRANSCRIPT}&rdquo;
+
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                      <label className="text-[11px] font-bold text-[#475569] dark:text-[#94A3B8] uppercase tracking-wider">
+                        Call Transcript / Spoken Threat
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={toggleListening}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
+                            isListening
+                              ? "bg-[#BE123C] border-[#BE123C] text-white animate-pulse"
+                              : "bg-[#FFFFFF] dark:bg-white/[0.04] border-[#E2E8F0] dark:border-white/[0.08] text-[#4F46E5] dark:text-indigo-300"
+                          }`}
+                        >
+                          {isListening ? <MicOff className="w-3 h-3" /> : <Mic className="w-3 h-3" />}
+                          <span>{isListening ? "Stop Mic" : "Speak Transcript"}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => callFileInputRef.current?.click()}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-[#E2E8F0] dark:border-white/[0.08] bg-[#FFFFFF] dark:bg-white/[0.04] text-[#475569] dark:text-[#94A3B8] hover:border-[#4F46E5]"
+                        >
+                          <FileAudio className="w-3 h-3 text-[#4F46E5] dark:text-indigo-400" />
+                          <span>Attach Audio/Screenshot</span>
+                        </button>
+                        <input
+                          ref={callFileInputRef}
+                          type="file"
+                          accept="audio/*,image/*"
+                          className="hidden"
+                          onChange={(e) => handleCallEvidenceSelected(e.target.files?.[0])}
+                        />
+                      </div>
+                    </div>
+
+                    <textarea
+                      rows={4}
+                      value={callTranscript}
+                      onChange={(e) => setCallTranscript(e.target.value)}
+                      placeholder="Paste or speak what the caller said..."
+                      className="w-full bg-[#F8FAFC] dark:bg-[#0B0F19]/60 border border-[#E2E8F0] dark:border-white/[0.08] rounded-xl p-3.5 text-xs sm:text-sm text-[#0F172A] dark:text-[#F8FAFC] placeholder:text-slate-400 focus:outline-none focus:border-[#4F46E5] focus:bg-[#FFFFFF] dark:focus:bg-[#0B0F19] resize-y"
+                    />
+
+                    {callEvidenceName && (
+                      <div className="mt-2 px-3 py-1.5 rounded-lg bg-[#EEF2FF] dark:bg-[#4F46E5]/15 border border-indigo-200 dark:border-indigo-500/30 text-[11px] font-mono text-[#4F46E5] dark:text-indigo-300 flex items-center justify-between">
+                        <span>
+                          Attached: {callEvidenceName}
+                          {callEvidenceSize ? ` (${formatFileSize(callEvidenceSize)})` : ""}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCallEvidenceName(null);
+                            setCallEvidenceSize(null);
+                          }}
+                          className="hover:underline font-bold"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
 
+              {/* TAB 5: Editable Dialer / USSD Code Input + Golden Hour Recovery */}
               {activeTab === "mmi" && (
-                <div className="space-y-3">
-                  <div className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-white/[0.03] border border-[#E2E8F0] dark:border-white/[0.08] space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-[#0F172A] dark:text-[#F8FAFC]">
-                        Malicious USSD Call-Forwarding Prompt
-                      </span>
-                      <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded bg-[#FFFBEB] dark:bg-amber-500/15 text-[#B45309] dark:text-amber-300 border border-[#FDE68A] dark:border-amber-500/25">
-                        *401*9820112233#
-                      </span>
+                <div className="space-y-3.5">
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                      <label className="text-[11px] font-bold text-[#475569] dark:text-[#94A3B8] uppercase tracking-wider">
+                        Dialer / USSD Code or Message Input
+                      </label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          { label: "*401* Trap", val: "*401*9820112233#" },
+                          { label: "*21* Forward", val: "*21*9876543210#" },
+                          { label: "*#06# (Safe)", val: "*#06#" },
+                        ].map((preset) => (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            onClick={() => setMmiInput(preset.val)}
+                            className="px-2 py-0.5 rounded-md bg-[#F8FAFC] dark:bg-white/[0.04] border border-[#E2E8F0] dark:border-white/[0.08] hover:border-[#4F46E5] text-[10px] font-mono font-bold text-[#475569] dark:text-[#94A3B8]"
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                    <p className="text-xs text-[#475569] dark:text-[#94A3B8] bg-[#FFFFFF] dark:bg-[#0B0F19]/60 p-3 rounded-xl border border-[#E2E8F0] dark:border-white/[0.08]">
-                      &ldquo;Dear customer, your SBI parcel delivery is pending. Dial{" "}
-                      <span className="font-mono font-bold text-[#BE123C] dark:text-rose-400">
-                        *401*9820112233#
-                      </span>{" "}
-                      immediately to forward courier verification calls.&rdquo;
-                    </p>
+                    <textarea
+                      rows={3}
+                      value={mmiInput}
+                      onChange={(e) => setMmiInput(e.target.value)}
+                      placeholder="Type or paste any USSD/MMI code (*401*...#, *21*...#, *61*...#, *#06#) or forwarding SMS..."
+                      className="w-full bg-[#F8FAFC] dark:bg-[#0B0F19]/60 border border-[#E2E8F0] dark:border-white/[0.08] rounded-xl p-3.5 text-xs sm:text-sm font-mono text-[#0F172A] dark:text-[#F8FAFC] placeholder:text-slate-400 focus:outline-none focus:border-[#4F46E5] focus:bg-[#FFFFFF] dark:focus:bg-[#0B0F19] resize-y"
+                    />
                   </div>
 
                   {/* Interactive Golden Hour Recovery Controls */}
@@ -647,7 +1125,6 @@ export function ScamSimulationLab({
                       </button>
                     </div>
 
-                    {/* Interactive Containment Checklist */}
                     <div className="pt-2 border-t border-[#A7F3D0]/70 dark:border-emerald-500/20 flex flex-wrap gap-2">
                       <button
                         type="button"
@@ -692,55 +1169,119 @@ export function ScamSimulationLab({
               )}
             </div>
 
-            {/* Risk Score Card + Explainable AI Breakdown + Regional Warning Preview */}
+            {/* Dynamic Risk Score Card + XAI Breakdown + Regional Warning Preview */}
             <div className="enterprise-card p-6 space-y-5">
               {/* Verdict Banner */}
               <div
                 className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${
-                  isEvaluated
-                    ? "bg-[#FFF1F2] dark:bg-rose-500/12 border-[#FECDD3] dark:border-rose-500/25"
-                    : "bg-[#F8FAFC] dark:bg-white/[0.03] border-[#E2E8F0] dark:border-white/[0.08]"
+                  !isEvaluated
+                    ? "bg-[#F8FAFC] dark:bg-white/[0.03] border-[#E2E8F0] dark:border-white/[0.08]"
+                    : isSafe
+                    ? "bg-[#ECFDF5] dark:bg-emerald-500/12 border-[#A7F3D0] dark:border-emerald-500/25"
+                    : isWarning
+                    ? "bg-[#FFFBEB] dark:bg-amber-500/12 border-[#FDE68A] dark:border-amber-500/25"
+                    : "bg-[#FFF1F2] dark:bg-rose-500/12 border-[#FECDD3] dark:border-rose-500/25"
                 }`}
               >
                 <div className="flex items-center gap-2.5">
-                  {isEvaluated ? (
-                    <ShieldAlert className="w-5 h-5 text-[#BE123C] dark:text-rose-400 shrink-0" />
-                  ) : (
+                  {!isEvaluated ? (
                     <Cpu className="w-5 h-5 text-[#4F46E5] dark:text-indigo-400 shrink-0" />
+                  ) : isSafe ? (
+                    <ShieldCheck className="w-5 h-5 text-[#047857] dark:text-emerald-400 shrink-0" />
+                  ) : isWarning ? (
+                    <AlertTriangle className="w-5 h-5 text-[#B45309] dark:text-amber-400 shrink-0" />
+                  ) : (
+                    <ShieldAlert className="w-5 h-5 text-[#BE123C] dark:text-rose-400 shrink-0" />
                   )}
                   <div>
                     <div
                       className={`text-xs font-extrabold uppercase tracking-wider ${
-                        isEvaluated
-                          ? "text-[#BE123C] dark:text-rose-300"
-                          : "text-[#0F172A] dark:text-[#F8FAFC]"
+                        !isEvaluated
+                          ? "text-[#0F172A] dark:text-[#F8FAFC]"
+                          : isSafe
+                          ? "text-[#047857] dark:text-emerald-300"
+                          : isWarning
+                          ? "text-[#B45309] dark:text-amber-300"
+                          : "text-[#BE123C] dark:text-rose-300"
                       }`}
                     >
-                      {isEvaluated
-                        ? "VERDICT: CRITICAL THREAT BLOCKED"
-                        : "VERDICT: READY FOR INTERCEPTION TEST"}
+                      {!isEvaluated
+                        ? "VERDICT: READY FOR INTERCEPTION TEST"
+                        : isSafe
+                        ? "VERDICT: SAFE INPUT VERIFIED"
+                        : isWarning
+                        ? "VERDICT: SUSPICIOUS ACTIVITY"
+                        : "VERDICT: CRITICAL THREAT BLOCKED"}
                     </div>
                     <div className="text-[11px] text-[#475569] dark:text-[#94A3B8]">
                       {isEvaluated
-                        ? (currentResult as any).recommended_action || "BLOCK_IMMEDIATELY"
-                        : "Click 'Run Interception Test' above to run live neural & rule analysis."}
+                        ? (currentResult as any).recommended_action ||
+                          (currentResult as any).action_directive ||
+                          "ANALYSIS_COMPLETE"
+                        : "Edit any field or upload a file, then click 'Run Interception Test'."}
                     </div>
                   </div>
                 </div>
 
                 {isEvaluated && (
-                  <span className="px-2.5 py-1 rounded-md bg-[#FFFFFF] dark:bg-[#131A2A] border border-[#FECDD3] dark:border-rose-500/30 font-mono text-xs font-bold text-[#BE123C] dark:text-rose-300 shrink-0">
+                  <span
+                    className={`px-2.5 py-1 rounded-md bg-[#FFFFFF] dark:bg-[#131A2A] border font-mono text-xs font-bold shrink-0 ${
+                      isSafe
+                        ? "border-[#A7F3D0] dark:border-emerald-500/30 text-[#047857] dark:text-emerald-300"
+                        : isWarning
+                        ? "border-[#FDE68A] dark:border-amber-500/30 text-[#B45309] dark:text-amber-300"
+                        : "border-[#FECDD3] dark:border-rose-500/30 text-[#BE123C] dark:text-rose-300"
+                    }`}
+                  >
                     SCORE: {riskScore}/100
                   </span>
                 )}
               </div>
+
+              {/* Parsed UPI Details Strip when UPI evaluated */}
+              {isEvaluated && currentResult?.type === "upi" && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-xl bg-[#F8FAFC] dark:bg-white/[0.03] border border-[#E2E8F0] dark:border-white/[0.08] text-xs">
+                  <div>
+                    <span className="text-[10px] text-[#64748B] dark:text-[#94A3B8] uppercase">
+                      Payee (pa)
+                    </span>
+                    <div className="font-mono font-bold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                      {currentResult.payee_address}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-[#64748B] dark:text-[#94A3B8] uppercase">
+                      Merchant (pn)
+                    </span>
+                    <div className="font-mono font-bold text-[#0F172A] dark:text-[#F8FAFC] truncate">
+                      {currentResult.payee_name || "Merchant"}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-[#64748B] dark:text-[#94A3B8] uppercase">
+                      Debit Amount (am)
+                    </span>
+                    <div className="font-mono font-bold text-[#BE123C] dark:text-rose-400">
+                      {currentResult.amount || "Not Specified"}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Circular Risk Gauge + Explainable AI Breakdown Bars */}
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
                 <div className="sm:col-span-4 flex flex-col items-center justify-center p-4 rounded-xl bg-[#F8FAFC] dark:bg-white/[0.03] border border-[#E2E8F0] dark:border-white/[0.08]">
                   <ThreatRing
                     score={isEvaluated ? riskScore : 0}
-                    color={isEvaluated ? "#BE123C" : "#4F46E5"}
+                    color={
+                      !isEvaluated
+                        ? "#4F46E5"
+                        : isSafe
+                        ? "#047857"
+                        : isWarning
+                        ? "#B45309"
+                        : "#BE123C"
+                    }
                     label="Composite Risk"
                     size={124}
                   />
@@ -754,18 +1295,18 @@ export function ScamSimulationLab({
                   {[
                     {
                       label: "Urgency Score",
-                      value: isEvaluated ? scenario.xaiMetrics.urgencyScore : 0,
-                      color: "bg-amber-500",
+                      value: urgencyMetric,
+                      color: isSafe ? "bg-[#047857]" : "bg-amber-500",
                     },
                     {
                       label: "Intent Mismatch",
-                      value: isEvaluated ? scenario.xaiMetrics.intentMismatch : 0,
-                      color: "bg-[#BE123C]",
+                      value: intentMetric,
+                      color: isSafe ? "bg-[#047857]" : "bg-[#BE123C]",
                     },
                     {
                       label: "Permission Risk",
-                      value: isEvaluated ? scenario.xaiMetrics.permissionRisk : 0,
-                      color: "bg-[#4F46E5]",
+                      value: permMetric,
+                      color: isSafe ? "bg-[#047857]" : "bg-[#4F46E5]",
                     },
                   ].map((bar) => (
                     <div key={bar.label} className="space-y-1">
@@ -781,7 +1322,7 @@ export function ScamSimulationLab({
                         <motion.div
                           initial={{ width: 0 }}
                           animate={{ width: `${bar.value}%` }}
-                          transition={{ duration: 0.6, ease: "easeOut" }}
+                          transition={{ duration: 0.5, ease: "easeOut" }}
                           className={`h-full rounded-full ${bar.color}`}
                         />
                       </div>
@@ -792,14 +1333,16 @@ export function ScamSimulationLab({
                     (currentResult as any).xai_breakdown &&
                     (currentResult as any).xai_breakdown.length > 0 && (
                       <div className="pt-2 flex flex-wrap gap-1.5">
-                        {(currentResult as any).xai_breakdown.slice(0, 3).map((f: any, idx: number) => (
-                          <span
-                            key={idx}
-                            className="px-2 py-0.5 rounded-md bg-[#FFF1F2] dark:bg-rose-500/15 border border-[#FECDD3] dark:border-rose-500/25 text-[10px] font-mono font-semibold text-[#BE123C] dark:text-rose-300"
-                          >
-                            {f.name} (+{f.impact}%)
-                          </span>
-                        ))}
+                        {(currentResult as any).xai_breakdown
+                          .slice(0, 3)
+                          .map((f: any, idx: number) => (
+                            <span
+                              key={idx}
+                              className="px-2 py-0.5 rounded-md bg-[#FFF1F2] dark:bg-rose-500/15 border border-[#FECDD3] dark:border-rose-500/25 text-[10px] font-mono font-semibold text-[#BE123C] dark:text-rose-300"
+                            >
+                              {f.name} (+{f.impact}%)
+                            </span>
+                          ))}
                       </div>
                     )}
                 </div>
@@ -908,7 +1451,9 @@ export function ScamSimulationLab({
                   type="button"
                   onClick={() => {
                     setRecoverySteps((prev) => ({ ...prev, [recoveryModal.stepKey]: true }));
-                    toast.success(`Executed & verified: ${recoveryModal.code || recoveryModal.title}`);
+                    toast.success(
+                      `Executed & verified: ${recoveryModal.code || recoveryModal.title}`
+                    );
                     setRecoveryModal(null);
                   }}
                   className="px-4 py-2 rounded-lg bg-[#047857] hover:bg-[#065F46] text-white text-xs font-bold"

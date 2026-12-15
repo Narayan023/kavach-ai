@@ -76,40 +76,61 @@ function localUrlFallback(rawUrl: string): UrlScanResult {
 
 function localSmsFallback(sender_id: string, message_text: string): SmsScanResult {
   const msg = message_text.toLowerCase();
-  const isPersonalNum = /^(?:\+?91[\s-]?)?[6-9]\d{9}$/.test(sender_id || "");
-  const isMmi = msg.includes("*401*") || msg.includes("call forwarding");
-  let riskScore = 15;
+  const isSafeUssd = /^(\*#06#|\*#21#|##002#)$/i.test(message_text.trim());
+  if (isSafeUssd) {
+    return {
+      type: "sms",
+      scan_id: `sms-${Date.now().toString(36)}`,
+      sender_id: sender_id || "Device Dialer",
+      threatLevel: "safe",
+      riskScore: 4,
+      is_dlt_compliant: true,
+      bot_probability: 5,
+      urgency_score: 5,
+      embedded_urls: [],
+      detected_triggers: ["Safe GSM / Diagnostic Code"],
+      xai_breakdown: [],
+      recommended_action: "ALLOW",
+      phone_alert_message: "Safe diagnostic or forwarding reset code verified.",
+      scannedAt: new Date().toISOString(),
+      isMock: false,
+    };
+  }
+
+  const isPersonalNum = /^(?:\+?91[\s-]?)?[6-9]\d{9}$/.test(sender_id.trim());
+  const isMmi = /\*(?:401|21|61|62|67)\*[0-9+*#]+/i.test(message_text) || msg.includes("call forwarding");
+  let riskScore = 10;
   const xai_breakdown = [];
   const triggers: string[] = [];
 
-  if (isPersonalNum) {
-    riskScore += 42;
-    xai_breakdown.push({
-      name: "TRAI DLT Sender Violation",
-      impact: 42,
-      description: `Sender '${sender_id}' is a private 10-digit mobile number impersonating an official entity.`,
-    });
-  }
   if (isMmi) {
-    riskScore += 55;
-    triggers.push("MMI USSD Call-Forwarding (*401*)");
+    riskScore += 62;
+    triggers.push("MMI USSD Call-Forwarding Hijack");
     xai_breakdown.push({
-      name: "MMI Call-Forwarding Code (*401*)",
-      impact: 55,
+      name: "MMI Call-Forwarding Code (*401* / *21* / *61*)",
+      impact: 62,
       description: "Unconditional call diversion code intercepts banking voice OTPs.",
     });
   }
-  if (/(electricity|bescom|disconnect|power|apk|kyc|pan|blocked|parcel)/i.test(msg)) {
-    riskScore += 40;
+  if (isPersonalNum && (isMmi || /(electricity|bescom|bank|kyc|parcel|sbi|hdfc|power)/i.test(msg))) {
+    riskScore += 35;
+    xai_breakdown.push({
+      name: "TRAI DLT Sender Violation",
+      impact: 35,
+      description: `Sender '${sender_id}' is a private 10-digit mobile number impersonating an official entity.`,
+    });
+  }
+  if (/(electricity|bescom|disconnect|power|\.apk|kyc|pan|blocked|parcel)/i.test(msg)) {
+    riskScore += 42;
     triggers.push("Utility / Banking Coercion Trap");
     xai_breakdown.push({
       name: "Urgency & Malicious Payload Lure",
-      impact: 40,
+      impact: 42,
       description: "Threatens immediate disconnection or account freeze to compel action.",
     });
   }
 
-  riskScore = Math.min(Math.max(riskScore, 10), 98);
+  riskScore = Math.min(Math.max(riskScore, 8), 98);
   const threatLevel = riskScore >= 70 ? "blocked" : riskScore >= 35 ? "warning" : "safe";
 
   return {
@@ -119,13 +140,13 @@ function localSmsFallback(sender_id: string, message_text: string): SmsScanResul
     threatLevel,
     riskScore,
     is_dlt_compliant: !isPersonalNum,
-    dlt_warning: isPersonalNum ? "Private 10-digit number impersonating official entity" : undefined,
-    bot_probability: riskScore >= 70 ? 89 : 24,
-    urgency_score: /(tonight|immediately|urgent|9:30)/i.test(msg) ? 94 : 30,
+    dlt_warning: isPersonalNum && riskScore >= 35 ? "Private 10-digit number impersonating official entity" : undefined,
+    bot_probability: riskScore >= 70 ? 89 : riskScore >= 35 ? 48 : 12,
+    urgency_score: /(tonight|immediately|urgent|9:30)/i.test(msg) ? 92 : 20,
     embedded_urls: [],
     detected_triggers: triggers,
     xai_breakdown,
-    recommended_action: riskScore >= 70 ? "BLOCK_IMMEDIATELY" : "ALLOW",
+    recommended_action: isMmi ? "DIAL ##002# TO RESET & CALL 1930" : riskScore >= 70 ? "BLOCK_IMMEDIATELY" : "ALLOW",
     phone_alert_message:
       riskScore >= 70
         ? `SCAM SMS BLOCKED: Message from '${sender_id}' intercepted.`
@@ -137,18 +158,34 @@ function localSmsFallback(sender_id: string, message_text: string): SmsScanResul
 
 function localUpiFallback(payload: {
   upi_string?: string;
+  qr_image_base64?: string;
   surrounding_text?: string;
 }): UpiScanResult {
-  const raw = (payload.upi_string || "").toLowerCase();
-  const context = `${raw} ${(payload.surrounding_text || "").toLowerCase()}`;
-  const deceptiveWords = ["refund", "cashback", "reward", "prize", "won", "receive", "claim", "olx"];
+  const raw = (payload.upi_string || "").trim();
+  const context = `${raw.toLowerCase()} ${(payload.surrounding_text || "").toLowerCase()}`;
+  const deceptiveWords = ["refund", "cashback", "reward", "prize", "won", "receive", "claim", "olx", "fraud"];
   const found = deceptiveWords.filter((w) => context.includes(w));
-  const amMatch = raw.match(/[?&]am=([^&]+)/);
-  const amountVal = amMatch ? amMatch[1] : null;
-  const paMatch = raw.match(/[?&]pa=([^&]+)/);
-  const pnMatch = raw.match(/[?&]pn=([^&]+)/);
-  const isReverseScam = Boolean(amountVal && parseFloat(amountVal) > 0 && found.length > 0);
-  const riskScore = isReverseScam ? 95 : found.length > 0 ? 68 : 12;
+
+  let pa = "merchant@upi";
+  let pn = "Merchant";
+  let amountVal: string | null = null;
+  try {
+    const qIdx = raw.indexOf("?");
+    if (qIdx !== -1) {
+      const params = new URLSearchParams(raw.slice(qIdx + 1));
+      pa = params.get("pa") || pa;
+      pn = params.get("pn") || pn;
+      amountVal = params.get("am");
+    }
+  } catch {
+    const amMatch = raw.match(/[?&]am=([^&]+)/i);
+    amountVal = amMatch ? amMatch[1] : null;
+  }
+
+  const parsedAm = amountVal ? parseFloat(amountVal) : NaN;
+  const hasAmount = !Number.isNaN(parsedAm) && parsedAm > 0;
+  const isReverseScam = (hasAmount && found.length > 0) || found.length >= 2;
+  const riskScore = isReverseScam ? 95 : found.length > 0 ? 62 : hasAmount ? 25 : 10;
 
   return {
     type: "upi",
@@ -156,10 +193,10 @@ function localUpiFallback(payload: {
     threatLevel: riskScore >= 70 ? "blocked" : riskScore >= 35 ? "warning" : "safe",
     riskScore,
     is_critical_scam: isReverseScam,
-    payee_address: paMatch ? decodeURIComponent(paMatch[1]) : "fraudster99@ybl",
-    payee_name: pnMatch ? decodeURIComponent(pnMatch[1]) : "Cashback_Reward_Claim",
-    amount: amountVal ? `₹${parseFloat(amountVal).toFixed(2)}` : null,
-    transaction_note: "Reward claim",
+    payee_address: raw ? pa : payload.qr_image_base64 ? "qr-image@upi" : pa,
+    payee_name: raw ? pn : payload.qr_image_base64 ? "Uploaded QR Merchant" : pn,
+    amount: hasAmount ? `₹${parsedAm.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : null,
+    transaction_note: isReverseScam ? "Reward claim" : "Standard payment",
     is_reverse_scam: isReverseScam,
     deceptive_keywords_found: found,
     bold_safety_banner: isReverseScam
@@ -172,15 +209,19 @@ function localUpiFallback(payload: {
             impact: 55,
             description: "Lure claims money is incoming, but this intent DEBITS your account.",
           },
-          {
-            name: "Pre-filled Debit Amount",
-            impact: 40,
-            description: `Fixed debit amount (${amountVal ? `₹${amountVal}` : "preset"}) detected.`,
-          },
+          ...(hasAmount
+            ? [
+                {
+                  name: "Pre-filled Debit Amount",
+                  impact: 40,
+                  description: `Fixed debit amount (₹${parsedAm.toFixed(2)}) detected.`,
+                },
+              ]
+            : []),
         ]
       : [],
     recommended_action: riskScore >= 70 ? "BLOCK_IMMEDIATELY" : "ALLOW",
-    raw_uri: payload.upi_string,
+    raw_uri: raw,
     scannedAt: new Date().toISOString(),
     isMock: false,
   };

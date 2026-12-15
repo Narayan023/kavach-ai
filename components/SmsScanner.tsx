@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { motion } from "framer-motion";
-import { MessageSquare, ArrowRight, Sparkles } from "lucide-react";
+import { MessageSquare, ArrowRight, Sparkles, ClipboardPaste } from "lucide-react";
 import toast from "react-hot-toast";
 import { scanSms, getAxiosErrorMessage } from "@/lib/apiClient";
 import type { ScanResult, ScanStatus, ScannerPrefill } from "@/types/scan";
@@ -129,19 +129,41 @@ export function SmsScanner({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <button
-            type="button"
-            onClick={() => {
-              setSenderId("+91 9876543210");
-              setMessageText(
-                "Dear customer, your electricity power will be disconnected tonight at 9:30 PM from BESCOM power office because your previous month bill was not updated. Please immediately contact power officer on +91 9876543210 or install update bill app at http://bescom-bill-update.xyz/app.apk"
-              );
-            }}
-            className="px-3 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-white/[0.04] border border-[#E2E8F0] dark:border-white/[0.08] hover:border-[#4F46E5] text-xs font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#4F46E5] dark:hover:text-indigo-300 transition-colors flex items-center gap-1.5"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-[#B45309] dark:text-amber-400" />
-            <span>Load Electricity Scam Sample</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  const text = await navigator.clipboard.readText();
+                  if (text.trim()) {
+                    setMessageText(text.trim());
+                    toast.success("SMS pasted from clipboard");
+                  } else {
+                    toast.error("Clipboard is empty");
+                  }
+                } catch {
+                  toast.error("Clipboard access denied — press Ctrl+V");
+                }
+              }}
+              className="px-3 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-white/[0.04] border border-[#E2E8F0] dark:border-white/[0.08] hover:border-[#4F46E5] text-xs font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#4F46E5] dark:hover:text-indigo-300 transition-colors flex items-center gap-1.5"
+            >
+              <ClipboardPaste className="w-3.5 h-3.5" />
+              <span>Paste</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSenderId("+91 9876543210");
+                setMessageText(
+                  "Dear customer, your electricity power will be disconnected tonight at 9:30 PM from BESCOM power office because your previous month bill was not updated. Please immediately contact power officer on +91 9876543210 or install update bill app at http://bescom-bill-update.xyz/app.apk"
+                );
+              }}
+              className="px-3 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-white/[0.04] border border-[#E2E8F0] dark:border-white/[0.08] hover:border-[#4F46E5] text-xs font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#4F46E5] dark:hover:text-indigo-300 transition-colors flex items-center gap-1.5"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#B45309] dark:text-amber-400" />
+              <span>Load Electricity Scam Sample</span>
+            </button>
+          </div>
 
           <button
             type="submit"

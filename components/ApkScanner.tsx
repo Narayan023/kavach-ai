@@ -2,9 +2,10 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { motion } from "framer-motion";
-import { FileCode, ArrowRight, CheckSquare, Square } from "lucide-react";
+import { FileCode, ArrowRight, CheckSquare, Square, Upload, ClipboardPaste, CheckCircle2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { scanApk, getAxiosErrorMessage } from "@/lib/apiClient";
+import { formatFileSize } from "@/lib/validators";
 import type { ScanResult, ScanStatus, ScannerPrefill } from "@/types/scan";
 
 interface ApkScannerProps {
@@ -66,16 +67,20 @@ export function ApkScanner({
 }: ApkScannerProps) {
   const [fileName, setFileName] = useState(initialFileName);
   const [selectedPerms, setSelectedPerms] = useState<string[]>(PRESETS[0].perms);
+  const [uploadedSizeBytes, setUploadedSizeBytes] = useState<number | undefined>(undefined);
+  const [isDragging, setIsDragging] = useState(false);
   const [status, setStatus] = useState<ScanStatus>("idle");
+  const apkInputRef = useRef<HTMLInputElement>(null);
   const lastNonceRef = useRef<number | null>(null);
 
   const executeScan = useCallback(
-    async (name: string, perms: string[]) => {
+    async (name: string, perms: string[], sizeBytes?: number) => {
       setStatus("scanning");
       try {
         const res = await scanApk({
           file_name: name.trim() || "Unknown.apk",
           permissions: perms,
+          file_size_bytes: sizeBytes,
         });
         onResult(res);
         setStatus("complete");
@@ -87,6 +92,12 @@ export function ApkScanner({
     },
     [onResult]
   );
+
+  const handleApkFile = (file: File) => {
+    setFileName(file.name);
+    setUploadedSizeBytes(file.size);
+    toast.success(`Loaded ${file.name} (${formatFileSize(file.size)})`);
+  };
 
   useEffect(() => {
     if (prefill && prefill.tab === "apk" && prefill.nonce !== lastNonceRef.current) {
@@ -160,13 +171,89 @@ export function ApkScanner({
       <form onSubmit={handleSubmit} className="space-y-3.5">
         <div>
           <label className="text-xs font-bold text-[#475569] dark:text-[#94A3B8] uppercase tracking-wider block mb-1.5">
-            APK Package / File Name
+            Upload .apk File (Optional)
           </label>
+          <div
+            onClick={() => apkInputRef.current?.click()}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDragging(false);
+              const file = e.dataTransfer.files?.[0];
+              if (file) handleApkFile(file);
+            }}
+            className={`border-2 border-dashed rounded-xl p-3.5 text-center cursor-pointer transition-all flex items-center justify-center gap-3 ${
+              isDragging
+                ? "border-[#4F46E5] bg-[#EEF2FF]/70 dark:bg-[#4F46E5]/15"
+                : "border-[#CBD5E1] dark:border-white/[0.14] hover:border-[#4F46E5] bg-[#F8FAFC] dark:bg-white/[0.02] hover:bg-[#EEF2FF]/40 dark:hover:bg-[#4F46E5]/10"
+            }`}
+          >
+            <input
+              ref={apkInputRef}
+              type="file"
+              accept=".apk,.zip,application/vnd.android.package-archive"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) handleApkFile(file);
+              }}
+            />
+            {uploadedSizeBytes !== undefined ? (
+              <div className="flex items-center gap-2 text-xs font-bold font-mono text-[#4F46E5] dark:text-indigo-300">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span className="truncate max-w-[240px]">{fileName}</span>
+                <span className="text-[#64748B] dark:text-[#94A3B8]">
+                  ({formatFileSize(uploadedSizeBytes)})
+                </span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 text-xs text-[#475569] dark:text-[#94A3B8] font-medium">
+                <Upload className="w-4 h-4 text-[#4F46E5] dark:text-indigo-400 shrink-0" />
+                <span>Drag &amp; drop or click to inspect local .apk package</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <label className="text-xs font-bold text-[#475569] dark:text-[#94A3B8] uppercase tracking-wider">
+              APK Package Name / Download URL
+            </label>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  const text = await navigator.clipboard.readText();
+                  if (text.trim()) {
+                    setFileName(text.trim());
+                    setUploadedSizeBytes(undefined);
+                    toast.success("APK name / URL pasted");
+                  } else {
+                    toast.error("Clipboard is empty");
+                  }
+                } catch {
+                  toast.error("Clipboard access denied — press Ctrl+V");
+                }
+              }}
+              className="px-2.5 py-1 rounded-lg bg-[#F8FAFC] dark:bg-white/[0.04] border border-[#E2E8F0] dark:border-white/[0.08] hover:border-[#4F46E5] text-[11px] font-semibold text-[#475569] dark:text-[#94A3B8] hover:text-[#4F46E5] dark:hover:text-indigo-300 transition-colors flex items-center gap-1"
+            >
+              <ClipboardPaste className="w-3 h-3" />
+              <span>Paste</span>
+            </button>
+          </div>
           <input
             type="text"
             value={fileName}
-            onChange={(e) => setFileName(e.target.value)}
-            placeholder="e.g. SBI_Reward_Points.apk"
+            onChange={(e) => {
+              setFileName(e.target.value);
+              setUploadedSizeBytes(undefined);
+            }}
+            placeholder="e.g. SBI_Reward_Points.apk or http://example.xyz/update.apk"
             className="w-full bg-[#F8FAFC] dark:bg-[#0B0F19]/60 border border-[#E2E8F0] dark:border-white/[0.08] rounded-xl px-4 py-2.5 text-sm text-[#0F172A] dark:text-[#F8FAFC] font-mono placeholder:text-slate-400 focus:outline-none focus:border-[#4F46E5] focus:bg-[#FFFFFF] dark:focus:bg-[#0B0F19] transition-all"
           />
         </div>

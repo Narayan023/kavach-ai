@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { motion } from "framer-motion";
 import { Mic, MicOff, ArrowRight, ShieldAlert } from "lucide-react";
 import toast from "react-hot-toast";
-import { scanCall, getAxiosErrorMessage } from "@/lib/apiClient";
+import { scanCall, scanSms, getAxiosErrorMessage } from "@/lib/apiClient";
 import type { ScanResult, ScanStatus, ScannerPrefill } from "@/types/scan";
 
 interface CallScannerProps {
@@ -48,14 +48,27 @@ export function CallScanner({ onResult, initialTranscript = "", prefill }: CallS
   const executeScan = useCallback(
     async (cId: string, script: string) => {
       if (!script.trim()) {
-        toast.error("Please enter or speak a call transcript to scan.");
+        toast.error("Please enter a call transcript or USSD code to scan.");
         return;
       }
 
       setStatus("scanning");
       try {
+        const trimmed = script.trim();
+        const isUssd =
+          /\*(?:401|21|61|62|67)\*[0-9+*#]+/i.test(trimmed) ||
+          /^(\*#06#|\*#21#|##002#)$/i.test(trimmed);
+
+        if (isUssd) {
+          const smsRes = await scanSms(cId.trim() || "Device Dialer", trimmed);
+          onResult(smsRes);
+          setStatus("complete");
+          toast.success("USSD / MMI dialer inspection complete");
+          return;
+        }
+
         const res = await scanCall({
-          transcript: script.trim(),
+          transcript: trimmed,
           caller_claimed_id: cId.trim() || undefined,
         });
         onResult({ ...res, caller_claimed_id: cId.trim() } as any);
@@ -206,7 +219,7 @@ export function CallScanner({ onResult, initialTranscript = "", prefill }: CallS
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
             <label className="text-xs font-bold text-[#475569] dark:text-[#94A3B8] uppercase tracking-wider">
-              Call Transcript / Live Speech Stream
+              Call Transcript / USSD Input
             </label>
 
             <button
@@ -236,7 +249,7 @@ export function CallScanner({ onResult, initialTranscript = "", prefill }: CallS
             rows={4}
             value={transcript}
             onChange={(e) => setTranscript(e.target.value)}
-            placeholder="Type or speak suspicious conversation..."
+            placeholder="Type or speak suspicious conversation, or paste a dialer USSD code (e.g. *401*9876543210#)..."
             className="w-full bg-[#F8FAFC] dark:bg-[#0B0F19]/60 border border-[#E2E8F0] dark:border-white/[0.08] rounded-xl p-3.5 text-sm text-[#0F172A] dark:text-[#F8FAFC] placeholder:text-slate-400 focus:outline-none focus:border-[#4F46E5] focus:bg-[#FFFFFF] dark:focus:bg-[#0B0F19] transition-all resize-none leading-relaxed"
           />
         </div>

@@ -130,7 +130,7 @@ export function ImageScanner({ onResult }: ImageScannerProps) {
           className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#F8FAFC] dark:bg-white/[0.04] border border-[#E2E8F0] dark:border-white/[0.08] hover:border-[#4F46E5] text-xs font-semibold text-[#4F46E5] dark:text-indigo-300 transition-colors disabled:opacity-50"
         >
           <Sparkles className="w-3.5 h-3.5 text-[#B45309] dark:text-amber-400" />
-          <span>Load &amp; Test Sample Screenshot</span>
+          <span>Test Sample Deepfake</span>
         </button>
       </div>
 

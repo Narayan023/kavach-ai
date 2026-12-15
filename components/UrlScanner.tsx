@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Search, X, ArrowRight } from "lucide-react";
+import { Search, X, ArrowRight, ClipboardPaste } from "lucide-react";
 import toast from "react-hot-toast";
 import { validateUrl } from "@/lib/validators";
 import { scanUrl, getAxiosErrorMessage } from "@/lib/apiClient";
@@ -134,6 +134,28 @@ export function UrlScanner({ onResult, prefill }: UrlScannerProps) {
               />
 
               <div className="absolute right-2 flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const text = await navigator.clipboard.readText();
+                      if (text.trim()) {
+                        setUrl(text.trim());
+                        toast.success("URL pasted from clipboard");
+                      } else {
+                        toast.error("Clipboard is empty");
+                      }
+                    } catch {
+                      toast.error("Clipboard access denied — press Ctrl+V");
+                    }
+                  }}
+                  disabled={isScanning}
+                  title="Paste URL from clipboard"
+                  className="px-2.5 py-1.5 rounded-lg bg-[#F1F5F9] dark:bg-white/[0.06] hover:bg-[#E2E8F0] dark:hover:bg-white/[0.12] text-[#475569] dark:text-[#94A3B8] text-xs font-semibold flex items-center gap-1 transition-colors disabled:opacity-50"
+                >
+                  <ClipboardPaste className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Paste</span>
+                </button>
                 {url && !isScanning && (
                   <button
                     type="button"
