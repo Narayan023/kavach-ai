@@ -230,35 +230,33 @@ export function ThreatResult({ result }: ThreatResultProps) {
                 {result.type === "url"
                   ? "Target URL"
                   : result.type === "sms"
-                  ? "Sender ID & Compliance"
-                  : result.type === "upi"
-                  ? "Payee Address & Intent"
-                  : result.type === "apk"
-                  ? "Target APK Package"
-                  : result.type === "call"
-                  ? "Claimed Caller"
-                  : result.type === "guardian"
-                  ? "Device Health Target"
-                  : "Target Image"}
+                    ? "Sender ID & Compliance"
+                    : result.type === "upi"
+                      ? "Payee Address & Intent"
+                      : result.type === "apk"
+                        ? "Target APK Package"
+                        : result.type === "call"
+                          ? "Claimed Caller"
+                          : result.type === "guardian"
+                            ? "Device Health Target"
+                            : "Target Image"}
               </p>
               <p className="text-sm text-[#0F172A] dark:text-[#F8FAFC] font-mono font-semibold truncate">
                 {result.type === "url"
                   ? result.url
                   : result.type === "sms"
-                  ? `${result.sender_id} (TRAI DLT: ${
-                      result.is_dlt_compliant ? "Compliant" : "Violation"
+                    ? `${result.sender_id} (TRAI DLT: ${result.is_dlt_compliant ? "Compliant" : "Violation"
                     })`
-                  : result.type === "upi"
-                  ? `${result.payee_address} ${result.amount ? `[${result.amount}]` : ""}`
-                  : result.type === "apk"
-                  ? result.file_name
-                  : result.type === "call"
-                  ? (result as any).caller_claimed_id || "Audio Voice Stream"
-                  : result.type === "guardian"
-                  ? `Storage (${(result as any).reclaimable_mb} MB Reclaimable) • ${
-                      (result as any).vulnerable_apps_count || 2
-                    } Apps Flagged`
-                  : result.fileName}
+                    : result.type === "upi"
+                      ? `${result.payee_address} ${result.amount ? `[${result.amount}]` : ""}`
+                      : result.type === "apk"
+                        ? result.file_name
+                        : result.type === "call"
+                          ? (result as any).caller_claimed_id || "Audio Voice Stream"
+                          : result.type === "guardian"
+                            ? `Storage (${(result as any).reclaimable_mb} MB Reclaimable) • ${(result as any).vulnerable_apps_count || 2
+                            } Apps Flagged`
+                            : result.fileName}
               </p>
             </div>
 
@@ -312,17 +310,17 @@ export function ThreatResult({ result }: ThreatResultProps) {
             {((result as any).action_directive ||
               (result as any).recommended_action ||
               (result as any).recommendedAction) && (
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="text-[#64748B] dark:text-[#94A3B8] font-semibold uppercase tracking-wider">
-                  Recommended Action:
-                </span>
-                <span className="font-bold text-[#4F46E5] dark:text-indigo-300 font-mono bg-[#EEF2FF] dark:bg-[#4F46E5]/15 border border-indigo-200 dark:border-indigo-500/25 px-2.5 py-0.5 rounded-md">
-                  {(result as any).action_directive ||
-                    (result as any).recommended_action ||
-                    (result as any).recommendedAction}
-                </span>
-              </div>
-            )}
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-[#64748B] dark:text-[#94A3B8] font-semibold uppercase tracking-wider">
+                    Recommended Action:
+                  </span>
+                  <span className="font-bold text-[#4F46E5] dark:text-indigo-300 font-mono bg-[#EEF2FF] dark:bg-[#4F46E5]/15 border border-indigo-200 dark:border-indigo-500/25 px-2.5 py-0.5 rounded-md">
+                    {(result as any).action_directive ||
+                      (result as any).recommended_action ||
+                      (result as any).recommendedAction}
+                  </span>
+                </div>
+              )}
 
             <div className="flex items-center gap-2 text-xs text-[#64748B] dark:text-[#94A3B8] pt-3 border-t border-[#E2E8F0] dark:border-white/[0.08]">
               <Clock className="w-3.5 h-3.5" />

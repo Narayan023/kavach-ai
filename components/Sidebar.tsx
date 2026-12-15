@@ -75,7 +75,7 @@ export function Sidebar({
           <div>
             <div className="flex items-center gap-1.5">
               <span className="text-sm font-extrabold tracking-tight text-[#0F172A] dark:text-[#F8FAFC]">
-                Kavach
+                PhishGuard
               </span>
               <span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#EEF2FF] dark:bg-[#4F46E5]/20 text-[#4F46E5] dark:text-indigo-300">
                 AI
@@ -178,7 +178,7 @@ export function Sidebar({
 
         <div className="flex items-center gap-2 px-2 text-[11px] text-[#64748B] dark:text-[#94A3B8]">
           <ShieldCheck className="w-3.5 h-3.5 text-[#047857] dark:text-emerald-400 shrink-0" />
-          <span className="truncate">Kavach Enterprise v3.0</span>
+          <span className="truncate">PhishGuard Enterprise v3.0</span>
         </div>
       </div>
     </div>

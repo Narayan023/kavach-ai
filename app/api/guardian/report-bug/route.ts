@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
       report_id: reportId,
       created_at: new Date().toISOString(),
       status: body.status || "PENDING_DISCLOSURE",
-      notes: "Saved in Kavach AI Bug Ledger"
+      notes: "Saved in PhishGuard Bug Ledger"
     };
 
     return NextResponse.json({

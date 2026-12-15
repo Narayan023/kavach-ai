@@ -83,7 +83,7 @@ export function LiveWebInterceptor() {
               </h2>
             </div>
             <p className="text-xs text-[#475569] dark:text-[#94A3B8]">
-              Navigate to any URL inside the simulated browser bar below to trigger Kavach AI&apos;s real-time Safe / Danger interception modal.
+              Navigate to any URL inside the simulated browser bar below to trigger PhishGuard&apos;s real-time Safe / Danger interception modal.
             </p>
           </div>
 
@@ -115,7 +115,7 @@ export function LiveWebInterceptor() {
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
               </div>
               <div className="text-[11px] font-mono text-[#64748B] dark:text-[#94A3B8]">
-                Kavach Protected Browser Session
+                PhishGuard Protected Browser Session
               </div>
               <RotateCw className="w-3.5 h-3.5 text-[#64748B]" />
             </div>

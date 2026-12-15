@@ -27,7 +27,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Kavach AI — Mobile & Web Threat Defense Platform",
+  title: "PhishGuard — Mobile & Web Threat Defense",
   description:
     "Enterprise smartphone and browser protection against phishing URLs, reverse-UPI traps, smishing bots, banking spyware APKs, and vishing calls.",
   manifest: "/manifest.webmanifest",
@@ -35,10 +35,17 @@ export const metadata: Metadata = {
     icon: "/icon.svg",
     apple: "/icon.svg",
   },
+  openGraph: {
+    title: "PhishGuard — Mobile & Web Threat Defense",
+    description:
+      "Autonomous smartphone and browser protection against phishing URLs, reverse-UPI traps, smishing bots, banking spyware APKs, and vishing calls.",
+    siteName: "PhishGuard",
+    type: "website",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Kavach AI",
+    title: "PhishGuard",
   },
 };
 

@@ -132,7 +132,7 @@ export function BackgroundGuardianBar({
       }
       setDeferredPrompt(null);
     } else {
-      toast("To install Kavach AI on Android:\nTap browser menu (⋮) -> 'Add to Home Screen'", {
+      toast("To install PhishGuard on Android:\nTap browser menu (⋮) -> 'Add to Home Screen'", {
         icon: "📱",
         duration: 5000,
       });
@@ -143,7 +143,7 @@ export function BackgroundGuardianBar({
   const triggerScheduledReminder = (isAutomated: boolean = false) => {
     playChime();
 
-    const title = "🛡️ Kavach PWA Guardian Alert";
+    const title = "🛡️ PhishGuard PWA Guardian Alert";
     const body =
       "Scheduled Health & Storage Sweep: 241.5 MB residual junk detected + 2 vulnerabilities found in QuickPay Wallet.";
 

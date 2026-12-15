@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
       // Fallback
     }
 
-    const receipt = `KAVACH-DISPATCH-${Math.random().toString(36).substring(2, 10).toUpperCase()}`;
+    const receipt = `PHISHGUARD-DISPATCH-${Math.random().toString(36).substring(2, 10).toUpperCase()}`;
     const dispatched_at = new Date().toISOString();
 
     return NextResponse.json({

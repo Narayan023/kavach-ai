@@ -106,7 +106,7 @@ export function ThreatRing({
         </div>
       </div>
       {label && (
-        <span className="text-xs text-kavach-text-dim font-semibold">{label}</span>
+        <span className="text-xs text-[#475569] dark:text-[#94A3B8] font-semibold">{label}</span>
       )}
     </div>
   );

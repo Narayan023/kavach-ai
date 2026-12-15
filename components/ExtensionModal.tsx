@@ -17,7 +17,7 @@ export function ExtensionModal({ isOpen, onClose }: ExtensionModalProps) {
 
   if (!isOpen) return null;
 
-  const extensionPath = "C:\\Kavach AI\\kavach-extension";
+  const extensionPath = "C:\\PhishGuard\\extension";
 
   const handleCopyPath = () => {
     navigator.clipboard.writeText(extensionPath);
@@ -50,7 +50,7 @@ export function ExtensionModal({ isOpen, onClose }: ExtensionModalProps) {
               </div>
               <div>
                 <h3 className="text-base font-extrabold text-[#0F172A] dark:text-[#F8FAFC] flex items-center gap-2">
-                  <span>Kavach AI Browser Extension</span>
+                  <span>PhishGuard Browser Extension</span>
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#ECFDF5] dark:bg-emerald-500/15 text-[#047857] dark:text-emerald-300 border border-[#A7F3D0] dark:border-emerald-500/30">
                     Auto-Protection
                   </span>
@@ -72,21 +72,19 @@ export function ExtensionModal({ isOpen, onClose }: ExtensionModalProps) {
           <div className="flex border-b border-[#E2E8F0] dark:border-white/[0.08] px-6 pt-3 gap-6">
             <button
               onClick={() => setActiveTab("instructions")}
-              className={`pb-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors ${
-                activeTab === "instructions"
-                  ? "border-[#4F46E5] text-[#4F46E5] dark:text-indigo-300"
-                  : "border-transparent text-[#64748B] hover:text-[#0F172A] dark:hover:text-[#F8FAFC]"
-              }`}
+              className={`pb-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors ${activeTab === "instructions"
+                ? "border-[#4F46E5] text-[#4F46E5] dark:text-indigo-300"
+                : "border-transparent text-[#64748B] hover:text-[#0F172A] dark:hover:text-[#F8FAFC]"
+                }`}
             >
               Setup Guide
             </button>
             <button
               onClick={() => setActiveTab("preview")}
-              className={`pb-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors ${
-                activeTab === "preview"
-                  ? "border-[#4F46E5] text-[#4F46E5] dark:text-indigo-300"
-                  : "border-transparent text-[#64748B] hover:text-[#0F172A] dark:hover:text-[#F8FAFC]"
-              }`}
+              className={`pb-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors ${activeTab === "preview"
+                ? "border-[#4F46E5] text-[#4F46E5] dark:text-indigo-300"
+                : "border-transparent text-[#64748B] hover:text-[#0F172A] dark:hover:text-[#F8FAFC]"
+                }`}
             >
               In-Browser Preview
             </button>
@@ -175,21 +173,19 @@ export function ExtensionModal({ isOpen, onClose }: ExtensionModalProps) {
                   <div className="flex gap-2">
                     <button
                       onClick={() => setPreviewMode("safe")}
-                      className={`px-3 py-1 rounded-lg text-xs font-semibold border ${
-                        previewMode === "safe"
-                          ? "bg-[#047857] border-[#047857] text-white"
-                          : "border-[#E2E8F0] dark:border-white/[0.08] text-[#475569] dark:text-[#94A3B8]"
-                      }`}
+                      className={`px-3 py-1 rounded-lg text-xs font-semibold border ${previewMode === "safe"
+                        ? "bg-[#047857] border-[#047857] text-white"
+                        : "border-[#E2E8F0] dark:border-white/[0.08] text-[#475569] dark:text-[#94A3B8]"
+                        }`}
                     >
                       Safe Site
                     </button>
                     <button
                       onClick={() => setPreviewMode("danger")}
-                      className={`px-3 py-1 rounded-lg text-xs font-semibold border ${
-                        previewMode === "danger"
-                          ? "bg-[#BE123C] border-[#BE123C] text-white"
-                          : "border-[#E2E8F0] dark:border-white/[0.08] text-[#475569] dark:text-[#94A3B8]"
-                      }`}
+                      className={`px-3 py-1 rounded-lg text-xs font-semibold border ${previewMode === "danger"
+                        ? "bg-[#BE123C] border-[#BE123C] text-white"
+                        : "border-[#E2E8F0] dark:border-white/[0.08] text-[#475569] dark:text-[#94A3B8]"
+                        }`}
                     >
                       Dangerous Site
                     </button>
@@ -218,7 +214,7 @@ export function ExtensionModal({ isOpen, onClose }: ExtensionModalProps) {
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="text-[10px] font-bold text-[#4F46E5] dark:text-indigo-300">
-                            KAVACH AI
+                            PHISHGUARD AI
                           </span>
                           <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#ECFDF5] dark:bg-emerald-500/20 text-[#047857] dark:text-emerald-300">
                             WEBSITE SAFE

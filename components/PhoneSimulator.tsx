@@ -243,7 +243,7 @@ export function PhoneSimulator({
                     <div className="flex items-center gap-2 mb-1.5">
                       <Lock className="w-4 h-4 text-rose-400" />
                       <span className="text-xs font-bold text-rose-300">
-                        PIN INPUT DISABLED BY KAVACH
+                        PIN INPUT DISABLED BY PHISHGUARD
                       </span>
                     </div>
                     <p className="text-[10px] text-rose-200 leading-tight font-medium">
@@ -445,7 +445,7 @@ export function PhoneSimulator({
                         <ShieldAlert className="w-2.5 h-2.5 text-indigo-400" />
                       </div>
                       <span className="text-[10px] font-bold text-slate-300">
-                        Kavach OS Guardian • Now
+                        PhishGuard OS Guardian • Now
                       </span>
                     </div>
                     <span className="px-1.5 py-0.5 rounded text-[8px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
@@ -530,7 +530,7 @@ export function PhoneSimulator({
                       12:45
                     </div>
                     <div className="text-xs text-slate-400 mt-1 font-medium">
-                      Kavach Mobile Protection
+                      PhishGuard Mobile Protection
                     </div>
                   </div>
 
@@ -539,7 +539,7 @@ export function PhoneSimulator({
                       <ShieldCheck className="w-6 h-6 text-emerald-400" />
                     </div>
                     <div className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
-                      Kavach OS Shield Active
+                      PhishGuard OS Shield Active
                     </div>
                     <p className="text-[10px] text-slate-400 mt-1 leading-relaxed">
                       On-device SMS gate, UPI intent firewall, APK permission guard, and vishing defense are standing by.

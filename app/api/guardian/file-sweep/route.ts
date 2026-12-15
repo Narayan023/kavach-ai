@@ -96,8 +96,8 @@ export async function POST(req: NextRequest) {
 
     const clean_files = [
       {
-        name: "Government_ID_Kavach_Verified.pdf",
-        path: "/storage/emulated/0/Documents/Government_ID_Kavach_Verified.pdf",
+        name: "Government_ID_PhishGuard_Verified.pdf",
+        path: "/storage/emulated/0/Documents/Government_ID_PhishGuard_Verified.pdf",
         size_bytes: 1250000,
         size_formatted: "1.19 MB",
         status: "CLEAN"

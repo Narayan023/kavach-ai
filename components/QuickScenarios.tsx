@@ -39,14 +39,14 @@ export function QuickScenarios({ onSelectScenario, onTabChange }: QuickScenarios
   };
 
   return (
-    <div className="glass-card p-5 border border-kavach-accent/30 relative overflow-hidden">
+    <div className="enterprise-card p-5 border border-indigo-200 dark:border-indigo-500/30 relative overflow-hidden">
       {/* Background ambient pulse */}
       <div className="absolute top-0 right-0 w-32 h-32 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
 
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <Zap className="w-4 h-4 text-amber-400 animate-pulse" />
-          <h3 className="text-xs font-bold text-kavach-text uppercase tracking-wider">
+          <h3 className="text-xs font-bold text-[#0F172A] dark:text-[#F8FAFC] uppercase tracking-wider">
             ⚡ 1-Click Mobile Scam Test Scenarios (Professor Demo)
           </h3>
         </div>
@@ -70,7 +70,7 @@ export function QuickScenarios({ onSelectScenario, onTabChange }: QuickScenarios
               "Electricity Bill SMS Scam"
             )
           }
-          className="p-3 rounded-xl bg-kavach-surface border border-kavach-border hover:border-amber-400/50 hover:bg-slate-900/80 text-left transition-all group flex flex-col justify-between"
+          className="p-3 rounded-xl bg-white dark:bg-[#131A2A] border border-[#E2E8F0] dark:border-white/[0.08] hover:border-amber-400/50 text-left transition-all group flex flex-col justify-between"
         >
           <div>
             <div className="flex items-center justify-between mb-1.5">
@@ -110,7 +110,7 @@ export function QuickScenarios({ onSelectScenario, onTabChange }: QuickScenarios
               "Fake UPI Cashback QR"
             )
           }
-          className="p-3 rounded-xl bg-kavach-surface border border-kavach-border hover:border-rose-400/50 hover:bg-slate-900/80 text-left transition-all group flex flex-col justify-between"
+          className="p-3 rounded-xl bg-white dark:bg-[#131A2A] border border-[#E2E8F0] dark:border-white/[0.08] hover:border-rose-400/50 text-left transition-all group flex flex-col justify-between"
         >
           <div>
             <div className="flex items-center justify-between mb-1.5">
@@ -155,7 +155,7 @@ export function QuickScenarios({ onSelectScenario, onTabChange }: QuickScenarios
               "OTP-Stealing Banking APK"
             )
           }
-          className="p-3 rounded-xl bg-kavach-surface border border-kavach-border hover:border-rose-400/50 hover:bg-slate-900/80 text-left transition-all group flex flex-col justify-between"
+          className="p-3 rounded-xl bg-white dark:bg-[#131A2A] border border-[#E2E8F0] dark:border-white/[0.08] hover:border-rose-400/50 text-left transition-all group flex flex-col justify-between"
         >
           <div>
             <div className="flex items-center justify-between mb-1.5">
@@ -194,7 +194,7 @@ export function QuickScenarios({ onSelectScenario, onTabChange }: QuickScenarios
               "Fake CBI Digital Arrest Call"
             )
           }
-          className="p-3 rounded-xl bg-kavach-surface border border-kavach-border hover:border-rose-500/60 hover:bg-slate-900/80 text-left transition-all group flex flex-col justify-between"
+          className="p-3 rounded-xl bg-white dark:bg-[#131A2A] border border-[#E2E8F0] dark:border-white/[0.08] hover:border-rose-500/60 text-left transition-all group flex flex-col justify-between"
         >
           <div>
             <div className="flex items-center justify-between mb-1.5">
@@ -257,7 +257,7 @@ export function QuickScenarios({ onSelectScenario, onTabChange }: QuickScenarios
               "PWA Auto-Guardian Sweep"
             )
           }
-          className="p-3 rounded-xl bg-kavach-surface border border-kavach-border hover:border-cyan-400/50 hover:bg-slate-900/80 text-left transition-all group flex flex-col justify-between"
+          className="p-3 rounded-xl bg-white dark:bg-[#131A2A] border border-[#E2E8F0] dark:border-white/[0.08] hover:border-indigo-400/50 text-left transition-all group flex flex-col justify-between"
         >
           <div>
             <div className="flex items-center justify-between mb-1.5">

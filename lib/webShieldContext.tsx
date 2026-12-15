@@ -29,9 +29,9 @@ export function WebShieldProvider({ children }: { children: React.ReactNode }) {
     setIsShieldActive((prev) => {
       const next = !prev;
       if (next) {
-        toast.success("Kavach Real-time Web Shield Activated");
+        toast.success("PhishGuard Real-time Web Shield Activated");
       } else {
-        toast("Kavach Web Shield Paused", { icon: "⚠️" });
+        toast("PhishGuard Web Shield Paused", { icon: "⚠️" });
       }
       return next;
     });
@@ -79,7 +79,7 @@ export function WebShieldProvider({ children }: { children: React.ReactNode }) {
           threatLevel: isMalicious ? "malicious" : "safe",
           riskScore: isMalicious ? 92 : 4,
           threatTypes: isMalicious ? ["PHISHING", "MALWARE"] : ["CLEAN"],
-          sources: ["Kavach Threat Engine", "Google Safe Browsing"],
+          sources: ["PhishGuard Threat Engine", "Google Safe Browsing"],
           details: {
             googleSafeBrowsing: {
               matched: isMalicious,

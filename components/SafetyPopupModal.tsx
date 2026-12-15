@@ -106,10 +106,10 @@ export function SafetyPopupModal({
               />
               <span className="text-xs font-bold uppercase tracking-wider font-mono">
                 {isSafe
-                  ? "Kavach Live Web Shield • Verified Safe"
+                  ? "PhishGuard Live Web Shield • Verified Safe"
                   : isMalicious
-                  ? "Kavach Security Alert • Danger Blocked"
-                  : "Kavach Security Warning • Suspicious"}
+                  ? "PhishGuard Security Alert • Danger Blocked"
+                  : "PhishGuard Security Warning • Suspicious"}
               </span>
             </div>
 
@@ -274,7 +274,7 @@ export function SafetyPopupModal({
                 <div className="flex items-start gap-2">
                   <FileWarning className="w-4 h-4 shrink-0 mt-0.5 text-[#BE123C] dark:text-rose-400" />
                   <p>
-                    <strong>Proceed at your own risk:</strong> Kavach AI cannot protect credentials or downloads on this flagged destination.
+                    <strong>Proceed at your own risk:</strong> PhishGuard cannot protect credentials or downloads on this flagged destination.
                   </p>
                 </div>
                 <div className="flex gap-2 justify-end pt-1">
@@ -336,7 +336,7 @@ export function SafetyPopupModal({
             <div className="flex items-center justify-between text-xs text-[#64748B] dark:text-[#94A3B8] pt-2.5 border-t border-[#E2E8F0] dark:border-white/[0.08]">
               <div className="flex items-center gap-1.5">
                 <Radio className="w-3 h-3 text-[#4F46E5] dark:text-indigo-400" />
-                <span>Kavach Autonomous Web Shield</span>
+                <span>PhishGuard Autonomous Web Shield</span>
               </div>
               {onViewFullReport && (
                 <button

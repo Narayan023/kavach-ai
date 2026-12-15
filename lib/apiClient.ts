@@ -1,4 +1,4 @@
-// ─── Frontend API Client for Kavach AI Mobile Security Platform ────────────
+// ─── Frontend API Client for PhishGuard Mobile Security Platform ─────────
 
 import axios, { AxiosError } from "axios";
 import type {
@@ -113,7 +113,7 @@ export function getAxiosErrorMessage(err: unknown): string {
     if (err.response?.data?.detail) return err.response.data.detail as string;
     if (err.response?.status === 413) return "File too large for upload.";
     if (err.code === "ECONNABORTED") return "Request timed out. The scan API took too long to respond.";
-    if (!err.response) return "Network error. Please check your connection to the Kavach AI server.";
+    if (!err.response) return "Network error. Please check your connection to the PhishGuard server.";
   }
   if (err instanceof Error) return err.message;
   return "An unexpected error occurred.";

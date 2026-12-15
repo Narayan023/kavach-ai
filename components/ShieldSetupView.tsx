@@ -40,7 +40,7 @@ export function ShieldSetupView({ onOpenAutoGuardian }: ShieldSetupViewProps) {
   const [copied, setCopied] = useState(false);
   const [previewMode, setPreviewMode] = useState<"safe" | "danger">("safe");
 
-  const extensionPath = "C:\\Kavach AI\\kavach-extension";
+  const extensionPath = "C:\\PhishGuard\\extension";
 
   const handleCopyPath = () => {
     navigator.clipboard.writeText(extensionPath);
@@ -75,7 +75,7 @@ export function ShieldSetupView({ onOpenAutoGuardian }: ShieldSetupViewProps) {
                 Mobile &amp; Desktop PWA
               </h3>
               <p className="text-xs text-[#475569] dark:text-[#94A3B8] mt-1 leading-relaxed">
-                Install Kavach AI as a native standalone application for background security sweeps and instant alert notifications.
+                Install PhishGuard as a native standalone application for background security sweeps and instant alert notifications.
               </p>
             </div>
           </div>
@@ -86,7 +86,7 @@ export function ShieldSetupView({ onOpenAutoGuardian }: ShieldSetupViewProps) {
             className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-bold transition-colors shadow-sm"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>{isStandalonePwa ? "PWA Installed" : "Install Kavach PWA"}</span>
+            <span>{isStandalonePwa ? "PWA Installed" : "Install PhishGuard PWA"}</span>
           </button>
         </div>
 
@@ -236,7 +236,7 @@ export function ShieldSetupView({ onOpenAutoGuardian }: ShieldSetupViewProps) {
                   step: "3",
                   title: "Load Unpacked",
                   desc: 'Click "Load unpacked" and select the extension directory below.',
-                  code: "kavach-extension",
+                  code: "phishguard-extension",
                 },
               ].map((s) => (
                 <div
@@ -340,7 +340,7 @@ export function ShieldSetupView({ onOpenAutoGuardian }: ShieldSetupViewProps) {
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] font-bold text-[#4F46E5] dark:text-indigo-300">
-                        KAVACH AI
+                        PHISHGUARD AI
                       </span>
                       <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#ECFDF5] dark:bg-emerald-500/20 text-[#047857] dark:text-emerald-300">
                         SAFE

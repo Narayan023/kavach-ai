@@ -73,7 +73,7 @@ function deterministicUrlAnalysis(rawUrl: string): UrlScanResult {
     threatLevel,
     riskScore,
     threatTypes: riskScore >= 70 ? ["PHISHING", "BRAND_SPOOFING"] : riskScore >= 35 ? ["SOCIAL_ENGINEERING"] : ["CLEAN"],
-    sources: ["Kavach Lexical Engine", "Entropy Analyzer", "Levenshtein Brand Registry"],
+    sources: ["PhishGuard Lexical Engine", "Entropy Analyzer", "Levenshtein Brand Registry"],
     recommendedAction: riskScore >= 70 ? "BLOCK_IMMEDIATELY" : riskScore >= 35 ? "WARN_OVERLAY" : "ALLOW",
     indicators: indicators.length > 0 ? indicators : ["Valid domain syntax", "Standard TLD", "No known homoglyphs"],
     xai_breakdown,

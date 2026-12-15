@@ -106,7 +106,7 @@ export default function SignUpPage() {
             <ShieldCheck className="w-7 h-7" strokeWidth={2} />
           </div>
           <h1 className="text-2xl font-extrabold text-[#0F172A] dark:text-[#F8FAFC] tracking-tight">
-            Create <span className="text-[#4F46E5] dark:text-indigo-300">Kavach Account</span>
+            Create <span className="text-[#4F46E5] dark:text-indigo-300">PhishGuard Account</span>
           </h1>
           <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-1.5">
             Join the autonomous AI threat defense platform
@@ -142,7 +142,7 @@ export default function SignUpPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="analyst@kavach.ai"
+                placeholder="analyst@phishguard.ai"
                 className="w-full bg-transparent pl-10 pr-4 py-2.5 text-sm text-[#0F172A] dark:text-[#F8FAFC] placeholder-slate-400 outline-none"
               />
             </div>

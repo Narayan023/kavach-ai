@@ -1,4 +1,4 @@
-// ─── Shared types for Kavach AI Mobile & Phone Security Platform ──────────
+// ─── Shared types for PhishGuard Mobile & Phone Security Platform ─────────
 
 export type ThreatLevel = "safe" | "suspicious" | "malicious" | "blocked" | "warning" | "unknown";
 

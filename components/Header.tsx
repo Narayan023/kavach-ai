@@ -24,7 +24,7 @@ export function Header() {
             </div>
             <div>
               <span className="text-sm font-extrabold text-[#0F172A] dark:text-[#F8FAFC] tracking-tight">
-                KAVACH
+                PHISHGUARD
               </span>
               <span className="text-xs font-bold text-[#4F46E5] dark:text-indigo-300 ml-1 tracking-widest font-mono">
                 AI

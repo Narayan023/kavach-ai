@@ -11,7 +11,7 @@ interface AuthContextType extends AuthState {
   quickLogin: (presetRole?: "Analyst" | "SecOps" | "Researcher") => void;
 }
 
-const STORAGE_KEY = "kavach_auth_user";
+const STORAGE_KEY = "phishguard_auth_user";
 
 const DEMO_USERS: Record<string, UserProfile> = {
   Analyst: {
@@ -25,9 +25,9 @@ const DEMO_USERS: Record<string, UserProfile> = {
   SecOps: {
     id: "usr_secops_02",
     name: "Priya Nair",
-    email: "priya.nair@kavach.ai",
+    email: "priya.nair@phishguard.ai",
     role: "SecOps Engineer",
-    organization: "Kavach Security Operations",
+    organization: "PhishGuard Security Operations",
     joinedAt: "2024-01-10T11:30:00Z",
   },
   Researcher: {
@@ -76,7 +76,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       name: email.split("@")[0].replace(/[._]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
       email,
       role: "Security Analyst",
-      organization: "Kavach AI Defense",
+      organization: "PhishGuard Defense",
       joinedAt: new Date().toISOString(),
     };
 

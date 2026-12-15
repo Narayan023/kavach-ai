@@ -393,7 +393,7 @@ ${bug.patched_code}
 
     const reportObj = {
       advisory_id: `KB-ADV-${Date.now()}`,
-      issued_by: "Kavach AI Threat Intelligence & Device Guardian",
+      issued_by: "PhishGuard Threat Intelligence & Device Guardian",
       timestamp: new Date().toISOString(),
       target: {
         app_name: app.app_name,
@@ -421,7 +421,7 @@ ${bug.patched_code}
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `Kavach_Security_Advisory_${app.package_id}_${bug.bug_id}.json`;
+    a.download = `PhishGuard_Security_Advisory_${app.package_id}_${bug.bug_id}.json`;
     a.click();
     URL.revokeObjectURL(url);
     toast.success("Downloaded formal vulnerability disclosure JSON report");
